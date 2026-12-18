@@ -9,6 +9,7 @@ import {MYSTERY_TOPICS, buildEpisodeFromTemplate} from './topicTemplates.js';
 import {
   buildScriptPrompt,
   generateScriptWithGemini,
+  humanizeScriptWithGemini,
   loadEnvConfig,
   maskSecret,
   normalizeImportedPayload,
@@ -28,6 +29,7 @@ const THEMES_DIR = path.join(ROOT_DIR, 'brand-kit', 'themes');
 const app = express();
 app.use(cors());
 app.use('/api/episodes/:id/scenes/:sceneId/upload', express.raw({type: '*/*', limit: '250mb'}));
+app.use('/api/episodes/:id/bgm', express.raw({type: '*/*', limit: '50mb'}));
 app.use(express.json({limit: '10mb'}));
 app.use('/outputs', express.static(OUTPUT_DIR));
 app.use('/studio-assets', express.static(path.join(STUDIO_DIR, 'public', 'assets')));
@@ -104,6 +106,8 @@ app.get('/api/ai-config', async (_req, res) => {
     comfyuiCheckpoint: cfg.comfyuiCheckpoint,
     comfyuiWorkflowPath: cfg.comfyuiWorkflowPath,
     hasCustomComfyuiWorkflow: existsSync(COMFYUI_CUSTOM_WF_PATH) || Boolean(cfg.comfyuiWorkflowPath),
+    ttsProvider: cfg.ttsProvider,
+    geminiTtsVoice: cfg.geminiTtsVoice,
   });
 });
 
@@ -120,6 +124,8 @@ app.post('/api/ai-config', async (req, res) => {
       comfyuiMode,
       comfyuiCheckpoint,
       comfyuiWorkflowPath,
+      ttsProvider,
+      geminiTtsVoice,
     } = req.body || {};
     const updates = {};
     if (clearGeminiKey) updates.geminiApiKey = '';
@@ -134,6 +140,8 @@ app.post('/api/ai-config', async (req, res) => {
     if (typeof comfyuiMode === 'string' && comfyuiMode.trim()) updates.comfyuiMode = comfyuiMode.trim();
     if (typeof comfyuiCheckpoint === 'string') updates.comfyuiCheckpoint = comfyuiCheckpoint.trim();
     if (typeof comfyuiWorkflowPath === 'string') updates.comfyuiWorkflowPath = comfyuiWorkflowPath.trim();
+    if (typeof ttsProvider === 'string' && ttsProvider.trim()) updates.ttsProvider = ttsProvider.trim();
+    if (typeof geminiTtsVoice === 'string' && geminiTtsVoice.trim()) updates.geminiTtsVoice = geminiTtsVoice.trim();
 
     const cfg = await saveEnvConfig(ROOT_DIR, updates);
     res.json({
@@ -149,6 +157,8 @@ app.post('/api/ai-config', async (req, res) => {
       comfyuiCheckpoint: cfg.comfyuiCheckpoint,
       comfyuiWorkflowPath: cfg.comfyuiWorkflowPath,
       hasCustomComfyuiWorkflow: existsSync(COMFYUI_CUSTOM_WF_PATH) || Boolean(cfg.comfyuiWorkflowPath),
+      ttsProvider: cfg.ttsProvider,
+      geminiTtsVoice: cfg.geminiTtsVoice,
     });
   } catch (err) {
     res.status(500).json({error: err.message});
@@ -369,6 +379,8 @@ app.post('/api/episodes/generate-script', async (req, res) => {
       mode = 'prompt',
       episodeId,
       factCheckContext = '',
+      sources = [],
+      factCheck = null,
     } = req.body || {};
 
     if (!String(topic).trim()) {
@@ -403,10 +415,20 @@ app.post('/api/episodes/generate-script', async (req, res) => {
       factCheckContext: String(factCheckContext || '').trim(),
     });
 
+    if (Array.isArray(sources) && sources.length > 0) {
+      th.sources = sources;
+      en.sources = sources;
+    }
+    if (factCheck && typeof factCheck === 'object') {
+      th.fact_check = factCheck;
+      en.fact_check = factCheck;
+    }
+
     const epDir = path.join(OUTPUT_DIR, cleanId);
     await fs.mkdir(epDir, {recursive: true});
     await fs.writeFile(path.join(epDir, 'episode_th.json'), JSON.stringify(th, null, 2), 'utf-8');
     await fs.writeFile(path.join(epDir, 'episode_en.json'), JSON.stringify(en, null, 2), 'utf-8');
+    triggerAutoGdriveSync('data');
     res.json({mode: 'api', id: cleanId, th, en});
   } catch (err) {
     res.status(400).json({error: err.message});
@@ -548,6 +570,49 @@ app.post('/api/sync-gdrive', async (req, res) => {
   }
 });
 
+app.post('/api/episodes/:id/humanize', async (req, res) => {
+  try {
+    const {lang = 'th', script} = req.body || {};
+    const cfg = await loadEnvConfig(ROOT_DIR);
+    const humanized = await humanizeScriptWithGemini({
+      script,
+      lang,
+      apiKey: cfg.geminiApiKey,
+      model: cfg.geminiModel,
+    });
+    res.json({ok: true, script: humanized});
+  } catch (err) {
+    res.status(400).json({error: err.message});
+  }
+});
+
+app.post('/api/episodes/:id/bgm', async (req, res) => {
+  try {
+    const epId = req.params.id;
+    const rawName = String(req.query.filename || 'bgm_custom.mp3');
+    const ext = path.extname(rawName).toLowerCase() || '.mp3';
+    const targetName = `bgm_custom${ext}`;
+    const epDir = path.join(OUTPUT_DIR, epId);
+    await fs.mkdir(epDir, {recursive: true});
+    await fs.writeFile(path.join(epDir, targetName), req.body);
+
+    for (const fileName of ['episode_th.json', 'episode_en.json']) {
+      const jsonPath = path.join(epDir, fileName);
+      try {
+        const epData = JSON.parse(await fs.readFile(jsonPath, 'utf-8'));
+        epData.bgm = targetName;
+        await fs.writeFile(jsonPath, JSON.stringify(epData, null, 2), 'utf-8');
+      } catch {
+        // ignore missing lang file
+      }
+    }
+    triggerAutoGdriveSync('data');
+    res.json({uploaded: true, bgm: targetName});
+  } catch (err) {
+    res.status(500).json({error: err.message});
+  }
+});
+
 app.post('/api/episodes/:id/run', async (req, res) => {
   const epId = req.params.id;
   const {
@@ -592,17 +657,32 @@ app.post('/api/episodes/:id/run', async (req, res) => {
         const epJson = path.join(epDir, `episode_${lang}.json`);
         await runStep(pyCmd, ['scripts/02_generate_audio.py', '--episode', epJson, '--lang', lang], ROOT_DIR, appendLog);
         await runStep(pyCmd, ['scripts/03_mix_audio.py', '--dir', epDir, '--lang', lang], ROOT_DIR, appendLog);
+      }
 
+      // Generate publish_pack.md + Cover B props before Remotion cover stills
+      await runStep(pyCmd, ['scripts/04_generate_publish_pack.py', '--dir', epDir], ROOT_DIR, appendLog);
+
+      for (const lang of languages) {
         const propsPath = path.join(epDir, `props_${lang}.json`);
+        const propsBPath = path.join(epDir, `props_${lang}_cover_b.json`);
         if (ratios.includes('16x9')) {
           await runStep('npx', ['remotion', 'render', 'StoryVideo-16x9', path.join(epDir, `video_${lang}_16x9.mp4`), `--props=${propsPath}`], STUDIO_DIR, appendLog);
           await runStep('npx', ['remotion', 'still', 'Cover-16x9', path.join(epDir, `cover_${lang}_16x9.png`), `--props=${propsPath}`], STUDIO_DIR, appendLog);
+          if (existsSync(propsBPath)) {
+            await runStep('npx', ['remotion', 'still', 'Cover-16x9', path.join(epDir, `cover_${lang}_16x9_B.png`), `--props=${propsBPath}`], STUDIO_DIR, appendLog);
+          }
         }
         if (ratios.includes('9x16')) {
           await runStep('npx', ['remotion', 'render', 'StoryVideo-9x16', path.join(epDir, `video_${lang}_9x16.mp4`), `--props=${propsPath}`], STUDIO_DIR, appendLog);
           await runStep('npx', ['remotion', 'still', 'Cover-9x16', path.join(epDir, `cover_${lang}_9x16.png`), `--props=${propsPath}`], STUDIO_DIR, appendLog);
+          if (existsSync(propsBPath)) {
+            await runStep('npx', ['remotion', 'still', 'Cover-9x16', path.join(epDir, `cover_${lang}_9x16_B.png`), `--props=${propsBPath}`], STUDIO_DIR, appendLog);
+          }
         }
       }
+
+      // Refresh publish_pack.md file inventory after renders finish
+      await runStep(pyCmd, ['scripts/04_generate_publish_pack.py', '--dir', epDir], ROOT_DIR, appendLog);
       await triggerAutoGdriveSync('data', appendLog);
       job.status = 'completed';
     } catch (err) {

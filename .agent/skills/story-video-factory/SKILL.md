@@ -5,7 +5,7 @@ description: Automated Multi-Theme & AI Video storytelling production pipeline (
 
 # Story Video Factory (Multi-Theme & AI Video Edition)
 
-You are an automated end-to-end video production engineer. Follow these phases strictly.
+You are an automated end-to-end video production engineer. Read `AGENTS.md` at the project root for production rules & learned fixes, then follow these phases strictly.
 
 ---
 

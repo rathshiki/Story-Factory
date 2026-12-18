@@ -160,6 +160,10 @@ export const App: React.FC = () => {
   const [researchInfo, setResearchInfo] = useState<string>('');
   const [researchedTopics, setResearchedTopics] = useState<TopicIdea[]>([]);
   const [generatingFromTopicId, setGeneratingFromTopicId] = useState<string>('');
+  const [ttsProvider, setTtsProvider] = useState<'edge' | 'gemini'>('edge');
+  const [geminiTtsVoice, setGeminiTtsVoice] = useState<string>('Charon');
+  const [isHumanizing, setIsHumanizing] = useState<boolean>(false);
+  const [isUploadingBgm, setIsUploadingBgm] = useState<boolean>(false);
 
   const loadAiConfig = async () => {
     try {
@@ -175,6 +179,8 @@ export const App: React.FC = () => {
       if (data.comfyuiMode === 'image' || data.comfyuiMode === 'video') setComfyuiMode(data.comfyuiMode);
       if (typeof data.comfyuiCheckpoint === 'string') setComfyuiCheckpoint(data.comfyuiCheckpoint);
       setHasCustomComfyuiWf(Boolean(data.hasCustomComfyuiWorkflow));
+      if (data.ttsProvider === 'gemini' || data.ttsProvider === 'edge') setTtsProvider(data.ttsProvider);
+      if (data.geminiTtsVoice) setGeminiTtsVoice(data.geminiTtsVoice);
     } catch {
       // ignore
     }
@@ -248,6 +254,8 @@ export const App: React.FC = () => {
           comfyuiUrl: comfyuiUrl.trim() || 'http://127.0.0.1:8188',
           comfyuiMode,
           comfyuiCheckpoint: comfyuiCheckpoint.trim(),
+          ttsProvider,
+          geminiTtsVoice,
           clearGeminiKey: opts?.clearGeminiKey,
           clearFalKey: opts?.clearFalKey,
         }),
@@ -469,6 +477,8 @@ export const App: React.FC = () => {
           sceneCount,
           mode: 'api',
           factCheckContext,
+          sources: t.credibility?.sources || [],
+          factCheck: t.credibility || null,
         }),
       });
       const data = await res.json();
@@ -610,6 +620,58 @@ export const App: React.FC = () => {
       body: JSON.stringify({th: nextTh, en: nextEn}),
     });
     setStatusMsg('Scripts & theme saved.');
+  };
+
+  const handleHumanizeScript = async () => {
+    if (!activeEpId || !currentScript) return;
+    if (!hasGeminiKey) {
+      setShowApiSettings(true);
+      setStatusMsg('Please set GEMINI_API_KEY first to use AI Humanizer.');
+      return;
+    }
+    setIsHumanizing(true);
+    try {
+      const res = await fetch(`/api/episodes/${activeEpId}/humanize`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({lang: activeLangTab, script: currentScript}),
+      });
+      const data = await res.json();
+      if (res.ok && data.ok && data.script) {
+        setCurrentScript(data.script);
+        setStatusMsg(`Humanized ${activeLangTab.toUpperCase()} script! Review and click Save Script Changes.`);
+      } else {
+        setStatusMsg(`Humanizer failed: ${data.error || 'error'}`);
+      }
+    } finally {
+      setIsHumanizing(false);
+    }
+  };
+
+  const handleBgmUpload = async (file: File) => {
+    if (!activeEpId) return;
+    setIsUploadingBgm(true);
+    try {
+      const buf = await file.arrayBuffer();
+      const res = await fetch(
+        `/api/episodes/${activeEpId}/bgm?filename=${encodeURIComponent(file.name)}`,
+        {
+          method: 'POST',
+          headers: {'Content-Type': file.type || 'application/octet-stream'},
+          body: buf,
+        },
+      );
+      const data = await res.json();
+      if (res.ok && data.uploaded) {
+        if (scriptTh) setScriptTh({...scriptTh, bgm: data.bgm});
+        if (scriptEn) setScriptEn({...scriptEn, bgm: data.bgm});
+        setStatusMsg(`Uploaded custom BGM (${data.bgm}) for ${activeEpId}`);
+      } else {
+        setStatusMsg(`BGM upload failed: ${data.error || 'error'}`);
+      }
+    } finally {
+      setIsUploadingBgm(false);
+    }
   };
 
   const handleGenerateVisualPrompts = async () => {
@@ -1030,6 +1092,44 @@ export const App: React.FC = () => {
                   </button>
                 )}
               </div>
+            </div>
+          </div>
+
+          <div style={{marginTop: 14, paddingTop: 14, borderTop: '1px solid #1E2738', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12, alignItems: 'end'}}>
+            <div>
+              <div style={{fontSize: 12, marginBottom: 5, color: '#FFF', fontWeight: 600}}>
+                Voiceover TTS Engine (ตัวสร้างเสียงพากย์)
+              </div>
+              <select
+                value={ttsProvider}
+                onChange={(e) => setTtsProvider(e.target.value as 'edge' | 'gemini')}
+                style={{width: '100%', padding: '8px 10px', background: '#0A0D14', color: ttsProvider === 'gemini' ? '#F59E0B' : '#4ADE80', border: '1px solid #2A354A', borderRadius: 6, fontSize: 12, fontWeight: 700}}
+              >
+                <option value="edge">edge-tts (ฟรี 0฿ • คำนวณจังหวะคำ WordBoundary)</option>
+                <option value="gemini">Gemini TTS (เสียค่า API เพิ่ม • เสียงเล่าเรื่องธรรมชาติ)</option>
+              </select>
+            </div>
+
+            <div>
+              <div style={{fontSize: 12, marginBottom: 5, color: '#FFF', fontWeight: 600}}>
+                Gemini TTS Voice (เฉพาะเมื่อเลือก Gemini TTS)
+              </div>
+              <select
+                value={geminiTtsVoice}
+                onChange={(e) => setGeminiTtsVoice(e.target.value)}
+                disabled={ttsProvider !== 'gemini'}
+                style={{width: '100%', padding: '8px 10px', background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 6, fontSize: 12}}
+              >
+                <option value="Charon">Charon (ทุ้ม สุขุม สายเล่าเรื่อง/สารคดี)</option>
+                <option value="Kore">Kore (ใส ชัดเจน ฟังสบาย)</option>
+                <option value="Puck">Puck (สนุก กระชับ มีพลัง)</option>
+                <option value="Aoede">Aoede (นุ่มนวล เล่าเรื่องทั่วไป)</option>
+                <option value="Zephyr">Zephyr (คล่องแคล่ว อธิบายความรู้)</option>
+              </select>
+            </div>
+
+            <div style={{fontSize: 11, color: '#9BA3B4', lineHeight: 1.45}}>
+              หมายเหตุค่าใช้จ่าย: <strong>edge-tts = ฟรี 0฿</strong> | <strong>Gemini TTS = คิดค่า Audio Output Tokens ตามเรต Gemini API</strong> (กด Save & Remember Keys ด้านบนหลังเปลี่ยน)
             </div>
           </div>
         </section>
@@ -1619,12 +1719,56 @@ export const App: React.FC = () => {
                   </button>
                 ))}
               </div>
-              <button
-                onClick={handleSaveScripts}
-                style={{background: '#1E283B', color: '#FFF', border: '1px solid #D49E35', padding: '8px 16px', borderRadius: 6, cursor: 'pointer', fontWeight: 600}}
-              >
-                Save Script Changes
-              </button>
+              <div style={{display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center'}}>
+                {currentScript && (
+                  <>
+                    <select
+                      title="Background Music"
+                      value={currentScript.bgm || 'investigation_loop'}
+                      onChange={(e) => setCurrentScript({...currentScript, bgm: e.target.value})}
+                      style={{background: '#0A0D14', color: '#C8BFA7', border: '1px solid #2A354A', padding: '7px 10px', borderRadius: 6, fontSize: 12}}
+                    >
+                      <option value="investigation_loop">BGM: Investigation</option>
+                      <option value="dramatic_climax">BGM: Dramatic Climax</option>
+                      <option value="creepy_ambient">BGM: Creepy Ambient</option>
+                      {currentScript.bgm && !['investigation_loop', 'dramatic_climax', 'creepy_ambient'].includes(currentScript.bgm) && (
+                        <option value={currentScript.bgm}>BGM: {currentScript.bgm}</option>
+                      )}
+                    </select>
+                    <label
+                      style={{background: '#0A0D14', color: '#9BA3B4', border: '1px solid #2A354A', padding: '7px 10px', borderRadius: 6, cursor: 'pointer', fontSize: 12}}
+                      title="Upload custom BGM .mp3/.wav for this episode"
+                    >
+                      {isUploadingBgm ? 'Uploading...' : 'Upload BGM'}
+                      <input
+                        type="file"
+                        accept=".mp3,.wav,.m4a,.ogg"
+                        style={{display: 'none'}}
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) handleBgmUpload(f);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleHumanizeScript}
+                      disabled={isHumanizing}
+                      title="ปรับภาษาให้เป็นธรรมชาติเหมือนคนพูด (ใช้ Gemini Text API เสียค่า API เล็กน้อย)"
+                      style={{background: '#172554', color: '#93C5FD', border: '1px solid #3B82F6', padding: '7px 12px', borderRadius: 6, cursor: 'pointer', fontWeight: 700, fontSize: 12}}
+                    >
+                      {isHumanizing ? 'Humanizing...' : 'Humanize Script (Gemini API)'}
+                    </button>
+                  </>
+                )}
+                <button
+                  onClick={handleSaveScripts}
+                  style={{background: '#1E283B', color: '#FFF', border: '1px solid #D49E35', padding: '8px 16px', borderRadius: 6, cursor: 'pointer', fontWeight: 600}}
+                >
+                  Save Script Changes
+                </button>
+              </div>
             </div>
 
             {currentScript ? (
@@ -1829,7 +1973,30 @@ export const App: React.FC = () => {
 
           {/* Output Previews */}
           <div style={{background: '#131822', border: '1px solid #1E2738', borderRadius: 10, padding: 20}}>
-            <h3 style={{margin: '0 0 14px', fontSize: 16, color: '#D49E35'}}>Rendered Outputs & Downloads</h3>
+            <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10}}>
+              <h3 style={{margin: 0, fontSize: 16, color: '#D49E35'}}>Rendered Outputs, Audio Previews &amp; Publish Pack</h3>
+              {epFiles.includes('publish_pack.md') && (
+                <a
+                  href={`/outputs/${activeEpId}/publish_pack.md`}
+                  download
+                  style={{background: '#14532D', color: '#BBF7D0', border: '1px solid #22C55E', padding: '6px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, textDecoration: 'none'}}
+                >
+                  Download publish_pack.md (A/B Titles &amp; Credits)
+                </a>
+              )}
+            </div>
+            {epFiles.some((f) => f.endsWith('.mp3') || f.endsWith('.wav')) && (
+              <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12, marginBottom: 16}}>
+                {epFiles
+                  .filter((f) => f.startsWith('voice_') || f.startsWith('master_audio_'))
+                  .map((f) => (
+                    <div key={f} style={{background: '#0A0D14', border: '1px solid #20293A', borderRadius: 8, padding: 10}}>
+                      <div style={{fontSize: 12, fontWeight: 700, color: '#38BDF8', marginBottom: 6}}>{f} (-14 LUFS on master)</div>
+                      <audio controls style={{width: '100%', height: 34}} src={`/outputs/${activeEpId}/${f}`} />
+                    </div>
+                  ))}
+              </div>
+            )}
             {mp4Files.length === 0 && pngFiles.length === 0 ? (
               <p style={{color: '#9BA3B4', margin: 0}}>No rendered videos or covers yet for this episode.</p>
             ) : (

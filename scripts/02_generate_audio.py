@@ -4,9 +4,14 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
+import io
 import json
+import os
 import re
 import tempfile
+import urllib.error
+import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +21,25 @@ from pydub import AudioSegment
 
 def load_json(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def load_env_file(env_path: Path) -> dict[str, str]:
+    values: dict[str, str] = {}
+    if not env_path.exists():
+        return values
+    for raw_line in env_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        val = v.strip().strip('"').strip("'")
+        if val:
+            values[k.strip()] = val
+    return values
+
+
+def get_config_value(key: str, env_map: dict[str, str]) -> str:
+    return os.environ.get(key) or env_map.get(key, "")
 
 
 def resolve_theme_config(brand_kit: dict[str, Any], brand_kit_path: Path, theme_id: str) -> dict[str, Any]:
@@ -127,19 +151,108 @@ async def synthesize_scene(
     raise last_exc
 
 
+def synthesize_scene_gemini_tts(
+    text: str,
+    voice_name: str,
+    out_mp3: Path,
+    api_key: str,
+) -> bool:
+    """Generate natural storytelling voiceover via Gemini TTS (gemini-2.5-flash-preview-tts)."""
+    url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"gemini-2.5-flash-preview-tts:generateContent?key={api_key}"
+    )
+    payload = {
+        "contents": [{"parts": [{"text": text}]}],
+        "generationConfig": {
+            "responseModalities": ["AUDIO"],
+            "speechConfig": {
+                "voiceConfig": {
+                    "prebuiltVoiceConfig": {
+                        "voiceName": voice_name or "Charon",
+                    }
+                }
+            },
+        },
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+        inline = next((p.get("inlineData") for p in parts if p.get("inlineData")), None)
+        if not inline or not inline.get("data"):
+            return False
+        raw_audio = base64.b64decode(inline["data"])
+        mime = str(inline.get("mimeType", "")).lower()
+        if "wav" in mime:
+            seg = AudioSegment.from_file(io.BytesIO(raw_audio), format="wav")
+        elif "mpeg" in mime or "mp3" in mime:
+            seg = AudioSegment.from_file(io.BytesIO(raw_audio), format="mp3")
+        else:
+            # Default Gemini TTS output: audio/L16;codec=pcm;rate=24000
+            rate_match = re.search(r"rate=(\d+)", mime)
+            sample_rate = int(rate_match.group(1)) if rate_match else 24000
+            seg = AudioSegment(
+                data=raw_audio,
+                sample_width=2,
+                frame_rate=sample_rate,
+                channels=1,
+            )
+        seg.export(out_mp3, format="mp3", bitrate="192k")
+        return True
+    except Exception as exc:
+        print(f"[Gemini TTS] Failed ({exc}) — falling back to free edge-tts.")
+        return False
+
+
 def build_scene_subtitles(
     narration: str,
     lang: str,
     scene_start_ms: int,
     speech_ms: int,
+    boundaries: list[dict[str, int]] | None = None,
 ) -> list[dict[str, Any]]:
     chunks = split_caption_chunks(narration, lang)
     if not chunks:
         return []
 
-    total_chars = sum(max(1, len(c.replace(" ", ""))) for c in chunks)
     effective_ms = max(400, speech_ms)
     subtitles: list[dict[str, Any]] = []
+
+    # Use real WordBoundary timings when available for tighter word-pop synchronization
+    if boundaries and len(boundaries) >= len(chunks):
+        char_counts = [max(1, len(c.replace(" ", ""))) for c in chunks]
+        total_chunk_chars = sum(char_counts)
+        total_words = len(boundaries)
+        word_idx = 0
+        cursor = scene_start_ms
+
+        for idx, chunk in enumerate(chunks):
+            is_last = idx == len(chunks) - 1
+            if is_last:
+                start_offset = boundaries[min(word_idx, total_words - 1)]["offset_ms"]
+                start_ms = max(cursor, scene_start_ms + start_offset)
+                end_ms = max(start_ms + 300, scene_start_ms + effective_ms)
+            else:
+                share = char_counts[idx] / total_chunk_chars
+                span_words = max(1, int(round(share * total_words)))
+                next_word_idx = min(total_words - 1, word_idx + span_words)
+                start_offset = boundaries[min(word_idx, total_words - 1)]["offset_ms"]
+                next_offset = boundaries[next_word_idx]["offset_ms"]
+                start_ms = max(cursor, scene_start_ms + start_offset)
+                end_ms = min(scene_start_ms + effective_ms - 100, max(start_ms + 350, scene_start_ms + next_offset))
+                word_idx = next_word_idx
+            subtitles.append({"start_ms": start_ms, "end_ms": end_ms, "text": chunk})
+            cursor = end_ms
+        return subtitles
+
+    total_chars = sum(max(1, len(c.replace(" ", ""))) for c in chunks)
     cursor = scene_start_ms
 
     for idx, chunk in enumerate(chunks):
@@ -163,8 +276,16 @@ def build_scene_subtitles(
 
 
 async def run_pipeline(episode_path: Path, lang: str, brand_kit_path: Path) -> None:
+    root_dir = brand_kit_path.parent.parent
+    env_map = load_env_file(root_dir / ".env")
+    tts_provider = (get_config_value("TTS_PROVIDER", env_map) or "edge").lower()
+    gemini_key = get_config_value("GEMINI_API_KEY", env_map)
+    gemini_tts_voice = get_config_value("GEMINI_TTS_VOICE", env_map) or "Charon"
+
     brand_kit = load_json(brand_kit_path)
     episode = load_json(episode_path)
+    if str(episode.get("tts_provider", "")).lower() in ("edge", "gemini"):
+        tts_provider = str(episode["tts_provider"]).lower()
     out_dir = episode_path.parent
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -199,7 +320,12 @@ async def run_pipeline(episode_path: Path, lang: str, brand_kit_path: Path) -> N
             narration = str(scene.get("narration", "")).strip()
             scene_mp3 = tmp_path / f"scene_{scene_id}.mp3"
 
-            await synthesize_scene(narration, voice, rate, pitch, scene_mp3)
+            boundaries: list[dict[str, int]] = []
+            used_gemini = False
+            if tts_provider == "gemini" and gemini_key:
+                used_gemini = synthesize_scene_gemini_tts(narration, gemini_tts_voice, scene_mp3, gemini_key)
+            if not used_gemini:
+                boundaries = await synthesize_scene(narration, voice, rate, pitch, scene_mp3)
             seg = AudioSegment.from_file(scene_mp3, format="mp3")
             speech_ms = len(seg)
 
@@ -216,6 +342,7 @@ async def run_pipeline(episode_path: Path, lang: str, brand_kit_path: Path) -> N
                 lang=lang,
                 scene_start_ms=scene_start_ms,
                 speech_ms=speech_ms,
+                boundaries=boundaries,
             )
             all_subtitles.extend(scene_subs)
 

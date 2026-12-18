@@ -37,6 +37,8 @@ export async function loadEnvConfig(rootDir) {
     comfyuiCheckpoint: envMap.COMFYUI_CHECKPOINT ?? process.env.COMFYUI_CHECKPOINT ?? '',
     comfyuiWorkflowPath: envMap.COMFYUI_WORKFLOW_PATH ?? process.env.COMFYUI_WORKFLOW_PATH ?? '',
     autoSyncGdrive: (envMap.AUTO_SYNC_GDRIVE ?? process.env.AUTO_SYNC_GDRIVE ?? 'true') !== 'false',
+    ttsProvider: envMap.TTS_PROVIDER || process.env.TTS_PROVIDER || 'edge',
+    geminiTtsVoice: envMap.GEMINI_TTS_VOICE || process.env.GEMINI_TTS_VOICE || 'Charon',
   };
 }
 
@@ -63,6 +65,8 @@ export async function saveEnvConfig(rootDir, updates) {
   if (updates.comfyuiCheckpoint !== undefined) keysToSet.COMFYUI_CHECKPOINT = String(updates.comfyuiCheckpoint).trim();
   if (updates.comfyuiWorkflowPath !== undefined) keysToSet.COMFYUI_WORKFLOW_PATH = String(updates.comfyuiWorkflowPath).trim();
   if (updates.autoSyncGdrive !== undefined) keysToSet.AUTO_SYNC_GDRIVE = updates.autoSyncGdrive ? 'true' : 'false';
+  if (updates.ttsProvider !== undefined) keysToSet.TTS_PROVIDER = String(updates.ttsProvider).trim();
+  if (updates.geminiTtsVoice !== undefined) keysToSet.GEMINI_TTS_VOICE = String(updates.geminiTtsVoice).trim();
 
   const seen = new Set();
   const nextLines = lines.map((line) => {
@@ -106,21 +110,32 @@ Target Visual Theme: "${themeName}" (${themeId})
 Target Visual Style Rules: ${styleDesc}
 Number of Scenes: ${sceneCount} (total spoken duration ~45-60 seconds, ~12-18 Thai/English words per scene)
 ${factBlock}
-Story Structure Requirements:
-- Scene 1: Strong 3-second opening hook that grabs attention immediately.
+Story Structure & Humanizer Rules:
+- Scene 1: Strong 3-second spoken opening hook that grabs attention immediately.
 - Scenes 2-${Math.max(3, sceneCount - 2)}: Escalating clues, facts, or tension.
 - Scene ${Math.max(4, sceneCount - 1)}: Surprising twist or contradiction.
 - Scene ${sceneCount}: Lingering cliffhanger question that makes viewers want to comment.
+- Humanizer Narration Tone (VERY IMPORTANT): Write like a real charismatic Thai/English YouTube storyteller speaking out loud—short, natural conversational clauses, zero robotic AI clichés ("ในค่ำคืนอันเงียบสงบ", "ยังคงเป็นปริศนาจนถึงทุกวันนี้", "ท่ามกลางความมืดมิด").
+- Also provide 3 clickable A/B test titles ("ab_titles") and an alternative B-variant cover ("cover_b") for YouTube Test & Compare!
 - Visual Continuity: Keep recurring characters, outfits, props, and environment details consistent across all scenes' "visual_prompt" fields so they look like one continuous video.
 
 Return ONLY valid JSON matching this exact structure (no extra commentary):
 {
   "th": {
     "title": "Thai episode title",
+    "ab_titles": [
+      "Title Option A (Main)",
+      "Title Option B (Curiosity / Number)",
+      "Title Option C (Plot Twist)"
+    ],
     "cover": {
       "title": "Short punchy Thai thumbnail headline (4-8 words)",
       "subtitle": "Short intriguing Thai subtitle",
       "topic_badge": "SHORT THAI BADGE"
+    },
+    "cover_b": {
+      "title": "Alternative A/B Test Thai headline (curiosity angle)",
+      "subtitle": "Alternative punchy subtitle"
     },
     "scenes": [
       {
@@ -137,10 +152,19 @@ Return ONLY valid JSON matching this exact structure (no extra commentary):
   },
   "en": {
     "title": "English episode title",
+    "ab_titles": [
+      "Title Option A (Main)",
+      "Title Option B (Curiosity / Number)",
+      "Title Option C (Plot Twist)"
+    ],
     "cover": {
       "title": "SHORT PUNCHY THUMBNAIL TITLE",
       "subtitle": "Short intriguing English subtitle",
       "topic_badge": "ARCHIVE FILE"
+    },
+    "cover_b": {
+      "title": "ALTERNATIVE A/B TEST HEADLINE",
+      "subtitle": "Alternative curiosity subtitle"
     },
     "scenes": [
       {
@@ -245,12 +269,18 @@ function normalizeEpisodeLang(rawEp, {episodeId, themeId, lang, fallbackTitle}) 
     episode_id: episodeId,
     theme_id: rawEp?.theme_id || themeId,
     title,
+    ...(Array.isArray(rawEp?.ab_titles) && rawEp.ab_titles.length > 0 ? {ab_titles: rawEp.ab_titles} : {}),
+    ...(rawEp?.cover_b && typeof rawEp.cover_b === 'object' ? {cover_b: rawEp.cover_b} : {}),
     bgm: rawEp?.bgm || (themeId === 'realistic_ai_video' || themeId === 'manga_bw' ? 'dramatic_climax' : 'investigation_loop'),
     cover: {
       title: rawEp?.cover?.title || title,
       subtitle: rawEp?.cover?.subtitle || '',
       topic_badge: rawEp?.cover?.topic_badge || themeId.toUpperCase(),
-      background_image: rawEp?.cover?.background_image || 'assets/ep_001/bg_lighthouse.png',
+      ...(themeId === 'mystery_25d' || themeId === 'realistic_ai_video'
+        ? {background_image: rawEp?.cover?.background_image || 'assets/ep_001/bg_lighthouse.png'}
+        : rawEp?.cover?.background_image
+          ? {background_image: rawEp.cover.background_image}
+          : {}),
     },
     scenes: normalizedScenes,
   };
@@ -345,6 +375,76 @@ export async function generateScriptWithGemini({
   }
 
   return normalizeImportedPayload(textOut, {episodeId, themeId, fallbackTitle: topic, themesList});
+}
+
+export async function humanizeScriptWithGemini({script, lang = 'th', apiKey, model = 'gemini-2.5-flash'}) {
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY is not configured in .env.');
+  }
+  if (!script || !Array.isArray(script.scenes) || script.scenes.length === 0) {
+    throw new Error('No scenes found to humanize.');
+  }
+
+  const sceneInput = script.scenes.map((sc) => ({
+    id: sc.id,
+    narration: sc.narration,
+    on_screen_keyword: sc.on_screen_keyword || '',
+  }));
+
+  const prompt =
+    lang === 'th'
+      ? `คุณคือนักเล่าเรื่อง YouTube มืออาชีพ (Humanizer) ช่วยปรับบทพากย์ภาษาไทยต่อไปนี้ให้ฟังเหมือนคนพูดเล่าจริงๆ ลื่นหู น่าติดตาม ไม่แข็งเป็นภาษาเขียนหรือภาษาแปลจาก AI:
+กฎ:
+- ห้ามใช้สำนวน AI ซ้ำซาก เช่น "ในค่ำคืนอัน...", "ยังคงเป็นปริศนาจนถึงทุกวันนี้", "ท่ามกลางความมืดมิด"
+- ใช้จังหวะประโยคพูดกระชับ อ่านพากย์ง่าย คงข้อเท็จจริงเดิมครบถ้วน (ห้ามแต่งเรื่องมั่วเพิ่ม)
+- คงจำนวนฉากและ "id" เดิมทุกฉาก และปรับ "on_screen_keyword" (2-4 คำ) ให้คมขึ้น
+
+อินพุต JSON:
+${JSON.stringify(sceneInput, null, 2)}
+
+ส่งคืนเป็น JSON object {"scenes": [{"id": 1, "narration": "...", "on_screen_keyword": "..."}]} เท่านั้น`
+      : `You are a veteran YouTube documentary narrator (Humanizer). Rewrite each English voiceover line so it sounds natural, conversational, vivid, and spoken aloud—removing stiff essay phrasing or AI clichés while preserving every fact and keeping the exact same scene count and "id"s.
+
+Input JSON:
+${JSON.stringify(sceneInput, null, 2)}
+
+Return ONLY valid JSON: {"scenes": [{"id": 1, "narration": "...", "on_screen_keyword": "..."}]}`;
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      contents: [{parts: [{text: prompt}]}],
+      generationConfig: {
+        temperature: 0.7,
+        responseMimeType: 'application/json',
+      },
+    }),
+  });
+  if (!resp.ok) {
+    const errText = await resp.text();
+    throw new Error(`Gemini API error (${resp.status}): ${errText}`);
+  }
+  const data = await resp.json();
+  const rawOut = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!rawOut) throw new Error('Gemini returned empty humanizer output.');
+
+  const parsed = JSON.parse(stripCodeFences(rawOut));
+  const rewrittenList = Array.isArray(parsed?.scenes) ? parsed.scenes : Array.isArray(parsed) ? parsed : [];
+  const byId = new Map(rewrittenList.map((item) => [Number(item.id), item]));
+
+  const nextScenes = script.scenes.map((sc, idx) => {
+    const hit = byId.get(Number(sc.id)) || rewrittenList[idx];
+    if (!hit) return sc;
+    return {
+      ...sc,
+      narration: String(hit.narration || sc.narration).trim(),
+      ...(hit.on_screen_keyword ? {on_screen_keyword: String(hit.on_screen_keyword).trim()} : {}),
+    };
+  });
+
+  return {...script, scenes: nextScenes};
 }
 
 function normalizeCredibilityVerdict(rawVerdict, score) {

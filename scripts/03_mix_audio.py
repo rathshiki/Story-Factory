@@ -31,8 +31,15 @@ def mix_episode_audio(ep_dir: Path, lang: str, root_dir: Path) -> Path:
     sfx_map = audio_lib.get("sfx", {})
 
     bgm_key = props.get("bgm", "investigation_loop")
-    bgm_rel = bgm_map.get(bgm_key) or next(iter(bgm_map.values()))
-    bgm_path = (root_dir / bgm_rel).resolve()
+    custom_ep_bgm = (ep_dir / str(bgm_key)).resolve() if bgm_key else None
+    if custom_ep_bgm and custom_ep_bgm.exists() and custom_ep_bgm.is_file():
+        bgm_path = custom_ep_bgm
+    elif bgm_key in bgm_map:
+        bgm_path = (root_dir / bgm_map[bgm_key]).resolve()
+    elif bgm_key and (root_dir / str(bgm_key)).exists():
+        bgm_path = (root_dir / str(bgm_key)).resolve()
+    else:
+        bgm_path = (root_dir / next(iter(bgm_map.values()))).resolve()
     if not bgm_path.exists():
         raise FileNotFoundError(f"Missing BGM asset: {bgm_path}")
 
@@ -82,7 +89,7 @@ def mix_episode_audio(ep_dir: Path, lang: str, root_dir: Path) -> Path:
 
     n_inputs = len(mix_inputs)
     filter_parts.append(
-        f"{''.join(mix_inputs)}amix=inputs={n_inputs}:duration=first:normalize=0,alimiter=limit=0.95[out]"
+        f"{''.join(mix_inputs)}amix=inputs={n_inputs}:duration=first:normalize=0,alimiter=limit=0.95,loudnorm=I=-14:TP=-1.0:LRA=11[out]"
     )
 
     cmd.extend(
