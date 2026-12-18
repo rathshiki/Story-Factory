@@ -1,0 +1,36 @@
+{
+  "theme_id": "motion_explainer",
+  "name": "Motion Explainer & Diagram (Ref 5)",
+  "description": "Fast-paced animated vector explainer with glowing dashed highlights, A/B comparison cards, flowing signal lines, and kinetic color-coded text.",
+  "style": "motion_infographic_explainer",
+  "visual_concept": "Animated SVG Diagrams, Marching Dashed Highlights & Kinetic Type",
+  "palette": {
+    "background": "#12161E",
+    "surface": "#1E2430",
+    "accent_yellow": "#FACC15",
+    "accent_orange": "#F97316",
+    "accent_green": "#22C55E",
+    "accent_red": "#EF4444",
+    "main_text": "#FFFFFF",
+    "muted_text": "#94A3B8"
+  },
+  "fonts": {
+    "th": "IBM Plex Sans Thai",
+    "en": "Plus Jakarta Sans",
+    "label": "Courier Prime"
+  },
+  "motion": {
+    "fps": 30,
+    "animation_style": "snappy_motion_infographic",
+    "camera_movements": ["zoom_slow_in", "pan_right_tilt", "zoom_out_reveal"]
+  },
+  "tts": {
+    "th": {"voice": "th-TH-NiwatNeural", "rate": "+5%", "pitch": "+1Hz"},
+    "en": {"voice": "en-US-BrianNeural", "rate": "+5%", "pitch": "+1Hz"}
+  },
+  "default_bgm": "investigation_loop",
+  "supports_ai_video": false,
+  "prompt_prefix": "2D clean digital cartoon technical illustration on dark slate workbench, bold clean ink outlines, flat cel-shading, subtle ambient desk lighting, no text,",
+  "detailed_style_prompt": "Modern 2D clean digital cartoon technical explainer illustration on a dark slate workshop/workbench backdrop (#12161E / #1E2430). Bold crisp black ink outlines, clean flat cel-shading with soft rim highlights, high-contrast technical accents in yellow (#FACC15), signal orange (#F97316), electric green (#22C55E), and alert red (#EF4444). Clear centered subject so animated dashed borders and subtitles can layer cleanly on top, zero embedded text or watermarks.",
+  "continuity_rule": "Keep the EXACT same 2D cel-shaded technical cartoon art style, bold ink line weight, dark slate workbench lighting, and object/character proportions as the most recently generated scene/image above (คุมดีไซน์ลายเส้นการ์ตูน 2D ฉากโต๊ะสีเข้ม และสัดส่วนวัตถุให้เหมือนอันที่เจนล่าสุดทุกประการ)."
+}

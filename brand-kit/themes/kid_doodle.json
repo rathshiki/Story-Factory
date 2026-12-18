@@ -1,0 +1,40 @@
+{
+  "theme_id": "kid_doodle",
+  "name": "Kid's Lined Notebook Doodle",
+  "description": "Charming messy elementary-school marker and crayon drawings on ruled notebook paper with 6-8 fps hand-drawn line boil.",
+  "style": "kid_notebook_doodle",
+  "visual_concept": "Lined Notebook Paper & Choppy Marker Animation",
+  "palette": {
+    "background": "#FBF8EE",
+    "paper_line": "#B8D0E8",
+    "margin_line": "#E57373",
+    "ink_primary": "#1E293B",
+    "crayon_red": "#E63946",
+    "crayon_teal": "#2A9D8F",
+    "marker_yellow": "#FFE066",
+    "crayon_orange": "#F4A261",
+    "main_text": "#1E293B",
+    "muted_text": "#64748B"
+  },
+  "fonts": {
+    "th": "IBM Plex Sans Thai",
+    "en": "Plus Jakarta Sans",
+    "handwritten": "Courier Prime"
+  },
+  "motion": {
+    "fps": 30,
+    "boil_fps": 7.5,
+    "boil_frame_step": 4,
+    "animation_style": "choppy_hand_drawn",
+    "camera_movements": ["zoom_slow_in", "pan_right_tilt", "zoom_out_reveal"]
+  },
+  "tts": {
+    "th": {"voice": "th-TH-NiwatNeural", "rate": "+4%", "pitch": "+6Hz"},
+    "en": {"voice": "en-US-BrianNeural", "rate": "+4%", "pitch": "+4Hz"}
+  },
+  "default_bgm": "investigation_loop",
+  "supports_ai_video": false,
+  "prompt_prefix": "Cute messy elementary school kid doodle drawing with thick black marker and colorful crayons on white lined notebook paper, simple naive shapes, playful, no text,",
+  "detailed_style_prompt": "Charming messy elementary-school kid cartoon doodle drawn on warm white ruled notebook paper (#FBF8EE) with faint blue horizontal lines (#B8D0E8) and a vertical red margin line (#E57373). Thick uneven black felt-tip marker outlines (#1E293B) with rough, playful wax crayon coloring (red #E63946, teal #2A9D8F, yellow #FFE066, orange #F4A261) that slightly goes outside the lines. Naive childlike proportions, flat 2D sketchbook scan look, no embedded text or watermarks.",
+  "continuity_rule": "Keep the EXACT same childlike marker line thickness, crayon texture, ruled notebook paper background, character proportions, and doodle design as the most recently generated scene/image above (คุมดีไซน์ตัวละคร ลายเส้นเมจิก กระดาษสมุด และสีเทียนให้เหมือนอันที่เจนล่าสุดทุกประการ)."
+}

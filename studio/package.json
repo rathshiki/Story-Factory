@@ -1,0 +1,26 @@
+{
+  "name": "story-video-factory-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Remotion 2.5D Dark Mystery Video & Cover Studio",
+  "scripts": {
+    "dev": "remotion studio",
+    "build": "remotion bundle",
+    "upgrade": "remotion upgrade"
+  },
+  "dependencies": {
+    "@fontsource/courier-prime": "^5.1.0",
+    "@fontsource/ibm-plex-sans-thai": "^5.1.0",
+    "@fontsource/plus-jakarta-sans": "^5.1.0",
+    "@remotion/cli": "4.0.242",
+    "@remotion/renderer": "4.0.242",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.242"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "typescript": "5.7.2"
+  }
+}

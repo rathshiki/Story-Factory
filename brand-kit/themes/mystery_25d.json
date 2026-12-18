@@ -1,0 +1,37 @@
+{
+  "theme_id": "mystery_25d",
+  "name": "2.5D Dark Mystery Investigator Board",
+  "description": "Layered parallax evidence board with vintage polaroids, red strings, drifting fog, and dark documentary lighting.",
+  "style": "dark_mystery_documentary",
+  "visual_concept": "2.5D Investigator Board & Layered Parallax",
+  "palette": {
+    "background": "#0A0D14",
+    "board": "#131822",
+    "board_accent": "#1B2332",
+    "vintage_paper": "#C8BFA7",
+    "vintage_paper_dark": "#9E947C",
+    "red_string": "#C92A2A",
+    "amber_glow": "#D49E35",
+    "main_text": "#FFFFFF",
+    "muted_text": "#9BA3B4"
+  },
+  "fonts": {
+    "th": "IBM Plex Sans Thai",
+    "en": "Plus Jakarta Sans",
+    "evidence": "Courier Prime"
+  },
+  "motion": {
+    "fps": 30,
+    "animation_style": "smooth_3d_parallax",
+    "camera_movements": ["zoom_slow_in", "pan_right_tilt", "zoom_out_reveal"]
+  },
+  "tts": {
+    "th": {"voice": "th-TH-NiwatNeural", "rate": "-6%", "pitch": "-2Hz"},
+    "en": {"voice": "en-US-BrianNeural", "rate": "-6%", "pitch": "-2Hz"}
+  },
+  "default_bgm": "investigation_loop",
+  "supports_ai_video": false,
+  "prompt_prefix": "Dark 1900s vintage documentary photography, moody shadows, amber rim light, film grain, no text,",
+  "detailed_style_prompt": "Dark 1900s vintage documentary photography & noir detective evidence aesthetic. Moody chiaroscuro shadows, warm amber rim lighting (#D49E35) against deep midnight navy/charcoal tones (#0A0D14, #131822), subtle aged film grain, atmospheric mist and dust motes, vintage archival color grading with 2.5D depth separation. No embedded text, captions, or watermarks.",
+  "continuity_rule": "Keep the EXACT same 1900s dark documentary photography aesthetic, lighting contrast, film grain, amber-and-navy color grading, character appearance, and camera realism as the most recently generated scene/image above (คุมดีไซน์ โทนสี แสงเงา และสไตล์ภาพให้เหมือนอันที่เจนล่าสุดทุกประการ)."
+}

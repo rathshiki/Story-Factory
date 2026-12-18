@@ -1,0 +1,36 @@
+{
+  "theme_id": "manga_bw",
+  "name": "Black & White Manga Panel",
+  "description": "High-contrast Japanese monochrome manga panels with halftone screentone shading, radiating speed lines, and crisp ink speech/caption boxes.",
+  "style": "manga_black_and_white",
+  "visual_concept": "Monochrome Manga Panels, Screentone & Speed Lines",
+  "palette": {
+    "background": "#F7F6F2",
+    "surface": "#FFFFFF",
+    "ink": "#0D0D0D",
+    "screentone": "#52525B",
+    "panel_gray": "#D4D4D8",
+    "accent_crimson": "#DC2626",
+    "main_text": "#0D0D0D",
+    "muted_text": "#52525B"
+  },
+  "fonts": {
+    "th": "IBM Plex Sans Thai",
+    "en": "Plus Jakarta Sans",
+    "sfx": "Courier Prime"
+  },
+  "motion": {
+    "fps": 30,
+    "animation_style": "manga_panel_slam",
+    "camera_movements": ["zoom_slow_in", "pan_right_tilt", "zoom_out_reveal"]
+  },
+  "tts": {
+    "th": {"voice": "th-TH-NiwatNeural", "rate": "-2%", "pitch": "-1Hz"},
+    "en": {"voice": "en-US-BrianNeural", "rate": "-2%", "pitch": "-1Hz"}
+  },
+  "default_bgm": "dramatic_climax",
+  "supports_ai_video": false,
+  "prompt_prefix": "Japanese black and white manga panel illustration, crisp ink linework, halftone screentone shading, dramatic speed lines, high contrast monochrome, no text,",
+  "detailed_style_prompt": "Authentic Japanese black-and-white monochrome manga illustration on off-white comic paper (#F7F6F2 / #FFFFFF). Ultra-sharp variable-weight G-pen black ink linework (#0D0D0D), classic halftone dot screentone shading (#52525B, #D4D4D8), dramatic radiating speed and focus lines, strong high-contrast ink blacks, dynamic manga framing. Zero speech bubbles, sound-effect letters, or watermarks.",
+  "continuity_rule": "Keep the EXACT same manga character design, hair/outfit details, G-pen ink linework, halftone screentone density, and monochrome contrast as the most recently generated panel/image above (คุมดีไซน์ตัวละคร ลายเส้นมังงะ สกรีนโทน และความขาวดำให้เหมือนอันที่เจนล่าสุดทุกประการ)."
+}

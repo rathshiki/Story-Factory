@@ -1,0 +1,472 @@
+import React from 'react';
+import {Img, staticFile, useVideoConfig} from 'remotion';
+import {RedStringOverlay} from '../components/RedStringOverlay';
+import {FONTS} from '../fonts';
+import {BRAND_PALETTE, EpisodeProps, THEME_PALETTES, ThemeId} from '../types';
+
+const resolveImg = (src?: string): string | null => {
+  if (!src) return null;
+  if (src.startsWith('http://') || src.startsWith('https://')) return src;
+  return staticFile(src.replace(/^\/+/, ''));
+};
+
+export const CoverStill: React.FC<EpisodeProps> = (props) => {
+  const {width, height} = useVideoConfig();
+  const isVertical = height > width;
+  const themeId: ThemeId = props.theme_id || 'mystery_25d';
+  const cover = props.cover || {
+    title: props.title || 'CASE FILE',
+    subtitle: '',
+    topic_badge: 'STORY VIDEO FACTORY',
+  };
+
+  // --- Theme 2: Kid Doodle Cover ---
+  if (themeId === 'kid_doodle') {
+    const P = THEME_PALETTES.kid_doodle;
+    const lineSpacing = isVertical ? 72 : 64;
+    const lineCount = Math.ceil(height / lineSpacing);
+    const marginX = isVertical ? 105 : 145;
+    return (
+      <div style={{width, height, backgroundColor: P.background, position: 'relative', overflow: 'hidden'}}>
+        <svg width={width} height={height} style={{position: 'absolute', inset: 0}}>
+          {Array.from({length: lineCount}).map((_, i) => (
+            <line key={i} x1={0} y1={(i + 1) * lineSpacing} x2={width} y2={(i + 1) * lineSpacing} stroke={P.paperLine} strokeWidth={2} />
+          ))}
+          <line x1={marginX} y1={0} x2={marginX} y2={height} stroke={P.marginLine} strokeWidth={4} />
+          {/* Playful Doodle Star & Question Mark */}
+          <circle cx={isVertical ? 820 : 1620} cy={isVertical ? 320 : 280} r={105} fill={P.yellow} stroke={P.ink} strokeWidth={7} />
+          <text x={isVertical ? 820 : 1620} y={isVertical ? 360 : 320} textAnchor="middle" fontSize="130" fontWeight="800" fill={P.red} fontFamily={FONTS.en}>!</text>
+          <path d={isVertical ? 'M 180 420 Q 260 320 350 410 T 520 400' : 'M 1180 680 Q 1340 580 1510 690 T 1790 660'} fill="none" stroke={P.teal} strokeWidth={12} strokeLinecap="round" />
+        </svg>
+
+        <div
+          style={{
+            position: 'absolute',
+            left: marginX + 50,
+            right: isVertical ? 80 : 520,
+            top: isVertical ? '48%' : '50%',
+            transform: 'translateY(-50%)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            gap: 26,
+          }}
+        >
+          <div style={{backgroundColor: P.red, color: '#FFF', fontFamily: props.lang === 'th' ? FONTS.th : FONTS.en, fontWeight: 800, fontSize: isVertical ? 30 : 26, padding: '10px 24px', borderRadius: 14, border: `4px solid ${P.ink}`, boxShadow: `6px 6px 0px ${P.ink}`}}>
+            {cover.topic_badge}
+          </div>
+          <div style={{fontFamily: props.lang === 'th' ? FONTS.th : FONTS.en, fontSize: isVertical ? 82 : 84, fontWeight: 800, lineHeight: 1.18, color: P.ink, backgroundColor: P.yellow, padding: '12px 22px', borderRadius: 16, border: `5px solid ${P.ink}`, boxShadow: `10px 10px 0px ${P.teal}`}}>
+            {cover.title}
+          </div>
+          <div style={{fontFamily: props.lang === 'th' ? FONTS.th : FONTS.en, fontSize: isVertical ? 36 : 34, fontWeight: 700, color: P.ink}}>
+            {cover.subtitle}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- Theme 3: Stick Figure Cover ---
+  if (themeId === 'stick_figure') {
+    const P = THEME_PALETTES.stick_figure;
+    return (
+      <div style={{width, height, backgroundColor: P.background, position: 'relative', overflow: 'hidden'}}>
+        <div style={{position: 'absolute', inset: 0, backgroundImage: 'radial-gradient(rgba(20,20,20,0.12) 2px, transparent 2px)', backgroundSize: '42px 42px'}} />
+        {/* Clean Stickman Graphic on Right / Top */}
+        <svg width={width} height={height} style={{position: 'absolute', inset: 0}}>
+          <g transform={`translate(${isVertical ? 540 : 1480}, ${isVertical ? 580 : 580}) scale(${isVertical ? 1.85 : 1.85})`}>
+            <ellipse cx={0} cy={130} rx={65} ry={12} fill="rgba(20,20,20,0.12)" />
+            <line x1={0} y1={-105} x2={0} y2={0} stroke={P.ink} strokeWidth={10} strokeLinecap="round" />
+            <polyline points="0,-90 -48,-62 -74,-115" fill="none" stroke={P.ink} strokeWidth={9} strokeLinecap="round" strokeLinejoin="round" />
+            <polyline points="0,-90 48,-62 84,-104" fill="none" stroke={P.ink} strokeWidth={9} strokeLinecap="round" strokeLinejoin="round" />
+            <polyline points="0,0 -24,62 -32,124" fill="none" stroke={P.ink} strokeWidth={9.5} strokeLinecap="round" strokeLinejoin="round" />
+            <polyline points="0,0 24,62 32,124" fill="none" stroke={P.ink} strokeWidth={9.5} strokeLinecap="round" strokeLinejoin="round" />
+            <circle cx={0} cy={-150} r={42} fill={P.surface} stroke={P.ink} strokeWidth={9.5} />
+            <circle cx={-12} cy={-156} r={5} fill={P.ink} />
+            <circle cx={12} cy={-156} r={5} fill={P.ink} />
+            <path d="M -12 -138 Q 0 -128 12 -138" fill="none" stroke={P.accentPrimary} strokeWidth={5} strokeLinecap="round" />
+            {/* Lightbulb */}
+            <circle cx={105} cy={-150} r={40} fill={P.highlight} stroke={P.ink} strokeWidth={5} />
+            <text x={105} y={-136} textAnchor="middle" fontSize="40" fontWeight="800" fill={P.ink} fontFamily={FONTS.en}>!</text>
+          </g>
+        </svg>
+
+        <div
+          style={{
+            position: 'absolute',
+            left: isVertical ? 74 : 96,
+            right: isVertical ? 74 : 760,
+            bottom: isVertical ? 150 : undefined,
+            top: isVertical ? undefined : '50%',
+            transform: isVertical ? undefined : 'translateY(-50%)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            gap: 24,
+          }}
+        >
+          <div style={{backgroundColor: P.accentSecondary, color: '#FFF', fontFamily: FONTS.label, fontWeight: 700, fontSize: isVertical ? 28 : 24, padding: '10px 22px', borderRadius: 8, border: `3px solid ${P.ink}`}}>
+            {cover.topic_badge}
+          </div>
+          <div style={{fontFamily: props.lang === 'th' ? FONTS.th : FONTS.en, fontSize: isVertical ? 78 : 80, fontWeight: 800, lineHeight: 1.18, color: P.ink}}>
+            {cover.title}
+          </div>
+          <div style={{width: 140, height: 8, backgroundColor: P.accentPrimary}} />
+          <div style={{fontFamily: props.lang === 'th' ? FONTS.th : FONTS.en, fontSize: isVertical ? 36 : 32, fontWeight: 600, color: P.muted}}>
+            {cover.subtitle}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- Theme 5: Manga Black & White Cover ---
+  if (themeId === 'manga_bw') {
+    const P = THEME_PALETTES.manga_bw;
+    const cx = isVertical ? 540 : 1420;
+    const cy = isVertical ? 520 : 540;
+    return (
+      <div style={{width, height, backgroundColor: P.background, position: 'relative', overflow: 'hidden'}}>
+        {/* Halftone Screentone Grid */}
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            backgroundImage: `radial-gradient(${P.ink} 1.5px, transparent 1.5px)`,
+            backgroundSize: '14px 14px',
+            opacity: 0.14,
+          }}
+        />
+        {/* Speed Lines & Manga Silhouette Panel */}
+        <svg width={width} height={height} style={{position: 'absolute', inset: 0}}>
+          {Array.from({length: 40}).map((_, i) => {
+            const angle = (i / 40) * Math.PI * 2;
+            return (
+              <line
+                key={i}
+                x1={cx + Math.cos(angle) * 260}
+                y1={cy + Math.sin(angle) * 260}
+                x2={cx + Math.cos(angle) * Math.max(width, height)}
+                y2={cy + Math.sin(angle) * Math.max(width, height)}
+                stroke={P.ink}
+                strokeWidth={i % 3 === 0 ? 5 : 2}
+                opacity={0.35}
+              />
+            );
+          })}
+          <g transform={`translate(${cx}, ${cy}) scale(${isVertical ? 1.45 : 1.55})`}>
+            <rect x={-190} y={-210} width={380} height={420} fill={P.surface} stroke={P.ink} strokeWidth={10} />
+            <polygon points="-190,100 190,-60 190,210 -190,210" fill={P.ink} />
+            <circle cx={0} cy={-40} r={54} fill={P.ink} />
+            <path d="M -95 160 L -70 25 Q 0 -10 70 25 L 95 160 Z" fill={P.ink} />
+            <polygon points="-26,-46 -8,-38 -22,-32" fill="#FFFFFF" />
+            <polygon points="26,-46 8,-38 22,-32" fill="#FFFFFF" />
+          </g>
+        </svg>
+
+        <div
+          style={{
+            position: 'absolute',
+            left: isVertical ? 72 : 92,
+            right: isVertical ? 72 : 800,
+            bottom: isVertical ? 130 : undefined,
+            top: isVertical ? undefined : '50%',
+            transform: isVertical ? undefined : 'translateY(-50%)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            gap: 24,
+          }}
+        >
+          <div style={{backgroundColor: P.ink, color: P.surface, fontFamily: FONTS.sfx, fontWeight: 700, fontSize: isVertical ? 28 : 24, padding: '10px 22px', border: `4px solid ${P.surface}`, boxShadow: `6px 6px 0px ${P.accentCrimson}`}}>
+            {cover.topic_badge}
+          </div>
+          <div style={{fontFamily: props.lang === 'th' ? FONTS.th : FONTS.en, fontSize: isVertical ? 80 : 80, fontWeight: 800, lineHeight: 1.15, color: P.ink, backgroundColor: P.surface, padding: '14px 24px', border: `6px solid ${P.ink}`, boxShadow: `12px 12px 0px ${P.ink}`}}>
+            {cover.title}
+          </div>
+          <div style={{fontFamily: props.lang === 'th' ? FONTS.th : FONTS.en, fontSize: isVertical ? 36 : 32, fontWeight: 700, color: P.ink, backgroundColor: 'rgba(255,255,255,0.9)', padding: '6px 14px'}}>
+            {cover.subtitle}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- Theme 6: Motion Explainer Cover (Ref 5) ---
+  if (themeId === 'motion_explainer') {
+    const P = THEME_PALETTES.motion_explainer;
+    return (
+      <div style={{width, height, backgroundColor: P.background, position: 'relative', overflow: 'hidden'}}>
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            backgroundImage: `linear-gradient(rgba(148,163,184,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.08) 1px, transparent 1px)`,
+            backgroundSize: '56px 56px',
+          }}
+        />
+        <svg width={width} height={height} style={{position: 'absolute', inset: 0}}>
+          <rect
+            x={isVertical ? 140 : 1040}
+            y={isVertical ? 260 : 210}
+            width={isVertical ? 800 : 760}
+            height={isVertical ? 540 : 660}
+            rx={28}
+            fill={P.surface}
+            stroke={P.orange}
+            strokeWidth={8}
+            strokeDasharray="24 14"
+          />
+          <circle cx={isVertical ? 380 : 1260} cy={isVertical ? 520 : 540} r={95} fill="rgba(34,197,94,0.2)" stroke={P.green} strokeWidth={8} />
+          <text x={isVertical ? 380 : 1260} y={isVertical ? 550 : 570} textAnchor="middle" fontSize="92" fontWeight="800" fill={P.green} fontFamily={FONTS.en}>✓</text>
+          <circle cx={isVertical ? 700 : 1580} cy={isVertical ? 520 : 540} r={95} fill="rgba(239,68,68,0.2)" stroke={P.red} strokeWidth={8} />
+          <text x={isVertical ? 700 : 1580} y={isVertical ? 550 : 570} textAnchor="middle" fontSize="92" fontWeight="800" fill={P.red} fontFamily={FONTS.en}>✕</text>
+        </svg>
+
+        <div
+          style={{
+            position: 'absolute',
+            left: isVertical ? 72 : 92,
+            right: isVertical ? 72 : 940,
+            bottom: isVertical ? 150 : undefined,
+            top: isVertical ? undefined : '50%',
+            transform: isVertical ? undefined : 'translateY(-50%)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            gap: 24,
+          }}
+        >
+          <div style={{backgroundColor: P.yellow, color: P.background, fontFamily: FONTS.label, fontWeight: 800, fontSize: isVertical ? 28 : 24, padding: '10px 22px', borderRadius: 10}}>
+            {cover.topic_badge}
+          </div>
+          <div style={{fontFamily: props.lang === 'th' ? FONTS.th : FONTS.en, fontSize: isVertical ? 80 : 78, fontWeight: 800, lineHeight: 1.15, color: P.mainText}}>
+            {cover.title}
+          </div>
+          <div style={{width: 140, height: 8, backgroundColor: P.orange}} />
+          <div style={{fontFamily: props.lang === 'th' ? FONTS.th : FONTS.en, fontSize: isVertical ? 36 : 32, fontWeight: 600, color: P.mutedText}}>
+            {cover.subtitle}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- Theme 7: Comic Meme Cover (Ref 3 & 4) ---
+  if (themeId === 'comic_meme') {
+    const P = THEME_PALETTES.comic_meme;
+    const cx = isVertical ? 540 : 1420;
+    const cy = isVertical ? 560 : 560;
+    return (
+      <div style={{width, height, backgroundColor: P.chaosBg, position: 'relative', overflow: 'hidden'}}>
+        <svg width={width} height={height} style={{position: 'absolute', inset: 0}}>
+          <g transform={`translate(${cx}, ${cy}) scale(${isVertical ? 1.75 : 1.75})`}>
+            <ellipse cx={0} cy={-40} rx={100} ry={82} fill="#FFFFFF" stroke={P.ink} strokeWidth={10} />
+            <ellipse cx={-28} cy={-50} rx={28} ry={32} fill="#FFFFFF" stroke={P.ink} strokeWidth={7} />
+            <ellipse cx={28} cy={-50} rx={28} ry={32} fill="#FFFFFF" stroke={P.ink} strokeWidth={7} />
+            <circle cx={-24} cy={-48} r={6} fill={P.ink} />
+            <circle cx={24} cy={-48} r={6} fill={P.ink} />
+            <ellipse cx={0} cy={4} rx={22} ry={24} fill={P.red} stroke={P.ink} strokeWidth={7} />
+            <path d="M -54 52 L 54 52 L 62 140 L -62 140 Z" fill="#FFFFFF" stroke={P.ink} strokeWidth={10} />
+            <polygon points="0,56 -12,80 0,130 12,80" fill={P.ink} />
+          </g>
+        </svg>
+
+        <div
+          style={{
+            position: 'absolute',
+            left: isVertical ? 72 : 92,
+            right: isVertical ? 72 : 820,
+            bottom: isVertical ? 140 : undefined,
+            top: isVertical ? undefined : '50%',
+            transform: isVertical ? undefined : 'translateY(-50%)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            gap: 24,
+          }}
+        >
+          <div style={{backgroundColor: P.red, color: '#FFF', fontFamily: FONTS.caption, fontWeight: 800, fontSize: isVertical ? 28 : 24, padding: '10px 22px', border: `4px solid ${P.ink}`, boxShadow: `6px 6px 0px ${P.ink}`}}>
+            {cover.topic_badge}
+          </div>
+          <div style={{fontFamily: props.lang === 'th' ? FONTS.th : FONTS.en, fontSize: isVertical ? 82 : 80, fontWeight: 800, lineHeight: 1.14, color: P.ink, backgroundColor: '#FFFFFF', padding: '14px 24px', border: `6px solid ${P.ink}`, boxShadow: `12px 12px 0px ${P.ink}`}}>
+            {cover.title}
+          </div>
+          <div style={{fontFamily: props.lang === 'th' ? FONTS.th : FONTS.en, fontSize: isVertical ? 36 : 32, fontWeight: 800, color: P.red}}>
+            {cover.subtitle}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- Theme 8: Historical Strategy Map Cover ---
+  if (themeId === 'history_map') {
+    const P = THEME_PALETTES.history_map;
+    return (
+      <div style={{width, height, backgroundColor: P.background, position: 'relative', overflow: 'hidden'}}>
+        <svg width={width} height={height} style={{position: 'absolute', inset: 0}}>
+          <rect x={0} y={0} width={width} height={height} fill={P.land} />
+          <path d={`M ${width * 0.58} 0 Q ${width * 0.64} ${height * 0.5} ${width * 0.54} ${height}`} fill="none" stroke={P.water} strokeWidth={70} />
+          <rect
+            x={isVertical ? 240 : 1140}
+            y={isVertical ? 250 : 250}
+            width={isVertical ? 600 : 540}
+            height={isVertical ? 400 : 420}
+            rx={60}
+            fill="#D49A7A"
+            stroke={P.ink}
+            strokeWidth={8}
+          />
+          <ellipse
+            cx={isVertical ? 540 : 1410}
+            cy={isVertical ? 450 : 460}
+            rx={isVertical ? 360 : 350}
+            ry={isVertical ? 260 : 280}
+            fill="none"
+            stroke={P.crimson}
+            strokeWidth={9}
+            strokeDasharray="24 14"
+          />
+          <path
+            d={isVertical ? 'M 180 210 Q 340 280 460 350' : 'M 980 210 Q 1160 290 1280 380'}
+            fill="none"
+            stroke={P.crimson}
+            strokeWidth={12}
+            strokeLinecap="round"
+          />
+        </svg>
+
+        <div
+          style={{
+            position: 'absolute',
+            left: isVertical ? 72 : 92,
+            right: isVertical ? 72 : 860,
+            bottom: isVertical ? 140 : undefined,
+            top: isVertical ? undefined : '50%',
+            transform: isVertical ? undefined : 'translateY(-50%)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            gap: 24,
+          }}
+        >
+          <div style={{backgroundColor: P.crimson, color: '#FFF', fontFamily: FONTS.label, fontWeight: 800, fontSize: isVertical ? 28 : 24, padding: '10px 22px', border: `3.5px solid ${P.ink}`, borderRadius: 8}}>
+            {cover.topic_badge}
+          </div>
+          <div style={{fontFamily: props.lang === 'th' ? FONTS.th : FONTS.en, fontSize: isVertical ? 78 : 76, fontWeight: 800, lineHeight: 1.15, color: P.ink, backgroundColor: P.card, padding: '16px 26px', border: `5px solid ${P.ink}`, borderRadius: 16, boxShadow: '0 14px 32px rgba(47,38,29,0.28)'}}>
+            {cover.title}
+          </div>
+          <div style={{fontFamily: props.lang === 'th' ? FONTS.th : FONTS.en, fontSize: isVertical ? 34 : 30, fontWeight: 700, color: P.ink, backgroundColor: 'rgba(244,239,226,0.9)', padding: '6px 14px', borderRadius: 8}}>
+            {cover.subtitle}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- Theme 1 (mystery_25d) & Theme 4 (realistic_ai_video) ---
+  const bgSrc = resolveImg(cover.background_image || props.scenes?.[0]?.background_image || props.scenes?.[0]?.image_src);
+  const featured =
+    cover.featured_evidence && cover.featured_evidence.length > 0
+      ? cover.featured_evidence.slice(0, 2)
+      : (props.scenes?.[0]?.evidence_cutouts || []).slice(0, 2);
+
+  const card1Src = resolveImg(featured[0]?.image_src || (featured[0] ? `assets/${featured[0].image_id}.png` : undefined));
+  const card2Src = resolveImg(featured[1]?.image_src || (featured[1] ? `assets/${featured[1].image_id}.png` : undefined));
+
+  const stringPts = isVertical
+    ? [{x: 110, y: 160}, {x: 345, y: 315}, {x: 755, y: 545}, {x: 970, y: 840}]
+    : [{x: 140, y: 120}, {x: 1245, y: 175}, {x: 1585, y: 535}, {x: 1820, y: 920}];
+
+  return (
+    <div style={{width, height, backgroundColor: BRAND_PALETTE.background, position: 'relative', overflow: 'hidden'}}>
+      {bgSrc ? (
+        <Img
+          src={bgSrc}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            filter: themeId === 'realistic_ai_video' ? 'brightness(0.6) contrast(1.12)' : 'brightness(0.36) contrast(1.2) saturate(0.7)',
+          }}
+        />
+      ) : null}
+
+      {themeId === 'mystery_25d' ? (
+        <>
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              backgroundImage: `
+                linear-gradient(rgba(200, 191, 167, 0.055) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(200, 191, 167, 0.055) 1px, transparent 1px)
+              `,
+              backgroundSize: '72px 72px',
+            }}
+          />
+          {card1Src ? (
+            <div style={{position: 'absolute', left: isVertical ? 130 : 1030, top: isVertical ? 295 : 155, width: 430, height: isVertical ? 430 : 420, transform: 'rotate(-6deg)', backgroundColor: BRAND_PALETTE.vintagePaper, padding: '18px 18px 56px 18px', boxShadow: '0 30px 65px rgba(0,0,0,0.88)', borderRadius: 4}}>
+              <Img src={card1Src} style={{width: '100%', height: '100%', objectFit: 'cover', filter: 'contrast(1.15) sepia(0.2)'}} />
+              <div style={{marginTop: 10, fontFamily: props.lang === 'th' ? FONTS.th : FONTS.evidence, fontSize: 19, fontWeight: 700, color: '#191D24'}}>
+                {featured[0]?.caption || 'EXHIBIT A'}
+              </div>
+            </div>
+          ) : null}
+          {card2Src ? (
+            <div style={{position: 'absolute', left: isVertical ? 520 : 1365, top: isVertical ? 525 : 515, width: 440, height: isVertical ? 430 : 420, transform: 'rotate(5.5deg)', backgroundColor: BRAND_PALETTE.vintagePaper, padding: '18px 18px 56px 18px', boxShadow: '0 30px 65px rgba(0,0,0,0.88)', borderRadius: 4}}>
+              <Img src={card2Src} style={{width: '100%', height: '100%', objectFit: 'cover', filter: 'contrast(1.15) sepia(0.2)'}} />
+              <div style={{marginTop: 10, fontFamily: props.lang === 'th' ? FONTS.th : FONTS.evidence, fontSize: 19, fontWeight: 700, color: '#191D24'}}>
+                {featured[1]?.caption || 'EXHIBIT B'}
+              </div>
+            </div>
+          ) : null}
+          <RedStringOverlay width={width} height={height} points={stringPts} animate={false} />
+        </>
+      ) : null}
+
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background: isVertical
+            ? 'linear-gradient(180deg, rgba(10,13,20,0.5) 0%, rgba(10,13,20,0.2) 38%, rgba(10,13,20,0.93) 68%, rgba(10,13,20,0.98) 100%)'
+            : 'linear-gradient(90deg, rgba(10,13,20,0.97) 0%, rgba(10,13,20,0.85) 48%, rgba(10,13,20,0.22) 100%)',
+        }}
+      />
+
+      <div
+        style={{
+          position: 'absolute',
+          left: isVertical ? 72 : 96,
+          right: isVertical ? 72 : 820,
+          bottom: isVertical ? 140 : undefined,
+          top: isVertical ? undefined : '50%',
+          transform: isVertical ? undefined : 'translateY(-50%)',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'flex-start',
+          gap: isVertical ? 26 : 28,
+          zIndex: 30,
+        }}
+      >
+        <div style={{backgroundColor: BRAND_PALETTE.redString, color: BRAND_PALETTE.mainText, fontFamily: props.lang === 'th' ? FONTS.th : FONTS.evidence, fontWeight: 700, fontSize: isVertical ? 30 : 26, padding: '10px 24px', letterSpacing: '0.1em', textTransform: 'uppercase', boxShadow: '0 8px 24px rgba(201, 42, 42, 0.55)', borderRadius: 4}}>
+          {cover.topic_badge}
+        </div>
+        <div style={{fontFamily: props.lang === 'th' ? FONTS.th : FONTS.en, fontSize: isVertical ? 80 : 78, fontWeight: 800, lineHeight: 1.15, color: BRAND_PALETTE.mainText, textShadow: '0 8px 28px rgba(0, 0, 0, 0.95)'}}>
+          {cover.title}
+        </div>
+        <div style={{width: 140, height: 6, backgroundColor: BRAND_PALETTE.amberGlow, boxShadow: `0 0 18px ${BRAND_PALETTE.amberGlow}`}} />
+        <div style={{fontFamily: props.lang === 'th' ? FONTS.th : FONTS.en, fontSize: isVertical ? 38 : 34, fontWeight: 600, lineHeight: 1.38, color: BRAND_PALETTE.vintagePaper, textShadow: '0 4px 16px rgba(0, 0, 0, 0.9)'}}>
+          {cover.subtitle}
+        </div>
+        <div style={{marginTop: 8, fontFamily: FONTS.evidence, fontSize: isVertical ? 22 : 20, color: BRAND_PALETTE.mutedText, letterSpacing: '0.12em'}}>
+          CASE ARCHIVE // {(props.episode_id || 'EP-001').toUpperCase()} • {themeId.toUpperCase()}
+        </div>
+      </div>
+    </div>
+  );
+};

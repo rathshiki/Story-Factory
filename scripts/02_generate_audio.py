@@ -1,0 +1,289 @@
+"""Phase 3 Step 1: Generate bilingual voiceover (edge-tts), SRT subtitles, and Remotion props JSON."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import re
+import tempfile
+from pathlib import Path
+from typing import Any
+
+import edge_tts
+from pydub import AudioSegment
+
+
+def load_json(path: Path) -> dict[str, Any]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def resolve_theme_config(brand_kit: dict[str, Any], brand_kit_path: Path, theme_id: str) -> dict[str, Any]:
+    root_dir = brand_kit_path.parent.parent
+    theme_rel = brand_kit.get("themes", {}).get(theme_id)
+    if theme_rel:
+        candidate = (root_dir / theme_rel).resolve()
+        if candidate.exists():
+            return load_json(candidate)
+    direct = brand_kit_path.parent / "themes" / f"{theme_id}.json"
+    if direct.exists():
+        return load_json(direct)
+    return {}
+
+
+def split_caption_chunks(text: str, lang: str) -> list[str]:
+    """Split narration into readable subtitle segments."""
+    clean = re.sub(r"\s+", " ", text).strip()
+    if not clean:
+        return []
+
+    max_len = 38 if lang == "th" else 46
+    raw_clauses = re.split(r"(?<=[.!?…])\s+|(?<=[,;:])\s+", clean)
+    if lang == "th" and len(raw_clauses) == 1:
+        raw_clauses = [part for part in clean.split(" ") if part]
+
+    chunks: list[str] = []
+    current = ""
+    for clause in raw_clauses:
+        sep = " " if current else ""
+        if len(current) + len(sep) + len(clause) <= max_len:
+            current = f"{current}{sep}{clause}".strip()
+        else:
+            if current:
+                chunks.append(current)
+            if len(clause) <= max_len:
+                current = clause
+            else:
+                words = clause.split(" ")
+                buf = ""
+                for w in words:
+                    w_sep = " " if buf else ""
+                    if len(buf) + len(w_sep) + len(w) <= max_len:
+                        buf = f"{buf}{w_sep}{w}".strip()
+                    else:
+                        if buf:
+                            chunks.append(buf)
+                        buf = w
+                current = buf
+    if current:
+        chunks.append(current)
+    return chunks or [clean]
+
+
+def format_srt_time(ms: int) -> str:
+    ms = max(0, int(ms))
+    hours = ms // 3_600_000
+    minutes = (ms % 3_600_000) // 60_000
+    seconds = (ms % 60_000) // 1_000
+    millis = ms % 1_000
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d},{millis:03d}"
+
+
+async def synthesize_scene(
+    text: str,
+    voice: str,
+    rate: str,
+    pitch: str,
+    out_mp3: Path,
+) -> list[dict[str, int]]:
+    """Synthesize a single scene using edge-tts with automatic retry/fallback."""
+    attempts = [
+        (voice, rate, pitch),
+        (voice, rate, pitch),
+        (voice, rate, "+0Hz"),
+        (voice, "+0%", "+0Hz"),
+    ]
+    last_exc: Exception | None = None
+    for idx, (v, r, p) in enumerate(attempts):
+        try:
+            communicate = edge_tts.Communicate(text, voice=v, rate=r, pitch=p)
+            boundaries: list[dict[str, int]] = []
+            audio_bytes = bytearray()
+
+            async for chunk in communicate.stream():
+                ctype = chunk.get("type")
+                if ctype == "audio":
+                    audio_bytes.extend(chunk["data"])
+                elif ctype in ("WordBoundary", "SentenceBoundary"):
+                    offset_ms = int(chunk.get("offset", 0) // 10_000)
+                    dur_ms = int(chunk.get("duration", 0) // 10_000)
+                    boundaries.append(
+                        {
+                            "offset_ms": offset_ms,
+                            "duration_ms": dur_ms,
+                            "text": str(chunk.get("text", "")),
+                        }
+                    )
+
+            if not audio_bytes:
+                raise RuntimeError("edge-tts returned 0 audio bytes")
+            out_mp3.write_bytes(bytes(audio_bytes))
+            return boundaries
+        except Exception as exc:
+            last_exc = exc
+            if idx < len(attempts) - 1:
+                await asyncio.sleep(1.5)
+    assert last_exc is not None
+    raise last_exc
+
+
+def build_scene_subtitles(
+    narration: str,
+    lang: str,
+    scene_start_ms: int,
+    speech_ms: int,
+) -> list[dict[str, Any]]:
+    chunks = split_caption_chunks(narration, lang)
+    if not chunks:
+        return []
+
+    total_chars = sum(max(1, len(c.replace(" ", ""))) for c in chunks)
+    effective_ms = max(400, speech_ms)
+    subtitles: list[dict[str, Any]] = []
+    cursor = scene_start_ms
+
+    for idx, chunk in enumerate(chunks):
+        weight = max(1, len(chunk.replace(" ", ""))) / total_chars
+        if idx == len(chunks) - 1:
+            end_ms = scene_start_ms + effective_ms
+        else:
+            dur = max(450, int(round(effective_ms * weight)))
+            end_ms = min(scene_start_ms + effective_ms - 100, cursor + dur)
+        if end_ms <= cursor:
+            end_ms = cursor + 250
+        subtitles.append(
+            {
+                "start_ms": cursor,
+                "end_ms": end_ms,
+                "text": chunk,
+            }
+        )
+        cursor = end_ms
+    return subtitles
+
+
+async def run_pipeline(episode_path: Path, lang: str, brand_kit_path: Path) -> None:
+    brand_kit = load_json(brand_kit_path)
+    episode = load_json(episode_path)
+    out_dir = episode_path.parent
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    theme_id = episode.get("theme_id") or brand_kit.get("default_theme", "mystery_25d")
+    theme_cfg = resolve_theme_config(brand_kit, brand_kit_path, theme_id)
+
+    tts_cfg = theme_cfg.get("tts", {}).get(lang) or brand_kit.get("tts", {}).get(lang)
+    if not tts_cfg:
+        raise ValueError(f"Unsupported language '{lang}' in brand_kit.json")
+
+    voice = tts_cfg["voice"]
+    rate = tts_cfg.get("rate", "+0%")
+    pitch = tts_cfg.get("pitch", "+0Hz")
+    fps = int(
+        theme_cfg.get("motion", {}).get("fps")
+        or brand_kit.get("layouts", {}).get("landscape", {}).get("fps", 30)
+    )
+
+    scenes = episode.get("scenes", [])
+    if not scenes:
+        raise ValueError(f"No scenes found in {episode_path}")
+
+    combined_audio = AudioSegment.silent(duration=250, frame_rate=24000)
+    cursor_ms = 250
+    enriched_scenes: list[dict[str, Any]] = []
+    all_subtitles: list[dict[str, Any]] = []
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_path = Path(tmp_dir)
+        for idx, scene in enumerate(scenes):
+            scene_id = scene.get("id", idx + 1)
+            narration = str(scene.get("narration", "")).strip()
+            scene_mp3 = tmp_path / f"scene_{scene_id}.mp3"
+
+            await synthesize_scene(narration, voice, rate, pitch, scene_mp3)
+            seg = AudioSegment.from_file(scene_mp3, format="mp3")
+            speech_ms = len(seg)
+
+            is_last = idx == len(scenes) - 1
+            pause_ms = int(scene.get("pause_after_ms", 650 if is_last else 360))
+            scene_start_ms = cursor_ms
+            scene_duration_ms = speech_ms + pause_ms
+
+            combined_audio += seg + AudioSegment.silent(duration=pause_ms, frame_rate=seg.frame_rate)
+            cursor_ms += scene_duration_ms
+
+            scene_subs = build_scene_subtitles(
+                narration=narration,
+                lang=lang,
+                scene_start_ms=scene_start_ms,
+                speech_ms=speech_ms,
+            )
+            all_subtitles.extend(scene_subs)
+
+            enriched = dict(scene)
+            enriched["start_ms"] = scene_start_ms
+            enriched["speech_duration_ms"] = speech_ms
+            enriched["duration_ms"] = scene_duration_ms
+            enriched_scenes.append(enriched)
+
+    voice_out = out_dir / f"voice_{lang}.mp3"
+    combined_audio.export(voice_out, format="mp3", bitrate="192k")
+
+    srt_lines: list[str] = []
+    indexed_subs: list[dict[str, Any]] = []
+    for i, sub in enumerate(all_subtitles, start=1):
+        indexed = {
+            "index": i,
+            "start_ms": sub["start_ms"],
+            "end_ms": sub["end_ms"],
+            "text": sub["text"],
+        }
+        indexed_subs.append(indexed)
+        srt_lines.append(
+            f"{i}\n{format_srt_time(sub['start_ms'])} --> {format_srt_time(sub['end_ms'])}\n{sub['text']}\n"
+        )
+
+    srt_out = out_dir / f"subtitles_{lang}.srt"
+    srt_out.write_text("\n".join(srt_lines), encoding="utf-8")
+
+    episode_id = episode.get("episode_id") or out_dir.name
+    total_duration_ms = len(combined_audio)
+
+    props = {
+        "episode_id": episode_id,
+        "theme_id": theme_id,
+        "lang": lang,
+        "title": episode.get("title", episode.get("cover", {}).get("title", episode_id)),
+        "bgm": episode.get("bgm") or theme_cfg.get("default_bgm", "investigation_loop"),
+        "fps": fps,
+        "total_duration_ms": total_duration_ms,
+        "show_subtitles": True,
+        "audio_file": f"voice_{lang}.mp3",
+        "master_audio_file": f"master_audio_{lang}.wav",
+        "audioSrc": f"renders/{episode_id}/master_audio_{lang}.wav",
+        "cover": episode.get("cover", {}),
+        "scenes": enriched_scenes,
+        "subtitles": indexed_subs,
+    }
+    props_out = out_dir / f"props_{lang}.json"
+    props_out.write_text(json.dumps(props, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    print(f"Generated voice ({theme_id}): {voice_out} ({total_duration_ms / 1000:.2f}s)")
+    print(f"Generated subtitles: {srt_out} ({len(indexed_subs)} cues)")
+    print(f"Generated props: {props_out}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Generate voiceover, SRT, and props JSON.")
+    parser.add_argument("--episode", required=True, help="Path to episode_<lang>.json")
+    parser.add_argument("--lang", required=True, choices=["th", "en"], help="Language code")
+    parser.add_argument(
+        "--brand-kit",
+        default=str(Path(__file__).resolve().parent.parent / "brand-kit" / "brand_kit.json"),
+        help="Path to brand_kit.json",
+    )
+    args = parser.parse_args()
+    asyncio.run(run_pipeline(Path(args.episode).resolve(), args.lang, Path(args.brand_kit).resolve()))
+
+
+if __name__ == "__main__":
+    main()

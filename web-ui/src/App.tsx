@@ -1,0 +1,1554 @@
+import React, {useEffect, useState} from 'react';
+import {
+  applyThemePromptsToScript,
+  formatThemedVisualPrompt,
+  hasFormattedThemePrompt,
+} from '../promptFormatter.js';
+
+interface TopicIdea {
+  id: string;
+  category?: string;
+  category_label_th?: string;
+  recommended_theme?: string;
+  title_th: string;
+  title_en: string;
+  hook_th: string;
+  hook_en: string;
+}
+
+const TOPIC_CATEGORIES = [
+  {id: 'all', label: 'ทั้งหมด (All)'},
+  {id: 'mystery', label: 'เรื่องลึกลับ'},
+  {id: 'history', label: 'ประวัติศาสตร์'},
+  {id: 'knowledge', label: 'ความรู้รอบตัว & เทค'},
+  {id: 'finance_life', label: 'จิตวิทยา & การเงิน'},
+  {id: 'comedy_meme', label: 'เกร็ดฮา & มีม'},
+];
+
+interface ThemeConfig {
+  theme_id: string;
+  name: string;
+  description: string;
+  palette: Record<string, string>;
+  supports_ai_video?: boolean;
+  prompt_prefix?: string;
+  detailed_style_prompt?: string;
+  continuity_rule?: string;
+}
+
+interface BudgetTierConfig {
+  id: string;
+  name_th: string;
+  name_en: string;
+  estimated_thb: string;
+  description_th: string;
+}
+
+interface Scene {
+  id: number;
+  narration: string;
+  visual_prompt: string;
+  scene_type?: string;
+  character_pose?: string;
+  prop_icon?: string;
+  image_src?: string;
+  video_src?: string;
+  camera_movement?: 'zoom_slow_in' | 'pan_right_tilt' | 'zoom_out_reveal';
+  sfx_cue?: string;
+  on_screen_keyword?: string;
+}
+
+interface EpisodeScript {
+  episode_id: string;
+  theme_id?: string;
+  title: string;
+  bgm?: string;
+  cover: {
+    title: string;
+    subtitle: string;
+    topic_badge: string;
+  };
+  scenes: Scene[];
+}
+
+interface EpisodeSummary {
+  id: string;
+  title: string;
+  theme_id?: string;
+  files: string[];
+}
+
+const SFX_KEYS = ['impact_sub', 'pin_drop', 'paper_rustle', 'camera_flash', 'clock_tick', 'whoosh_dark'];
+const CAM_KEYS = ['zoom_slow_in', 'pan_right_tilt', 'zoom_out_reveal'];
+const POSE_KEYS = ['idle', 'explain', 'think', 'shocked', 'happy', 'run'];
+const PROP_KEYS = ['', 'lightbulb', 'money', 'question', 'chart'];
+
+export const App: React.FC = () => {
+  const [themes, setThemes] = useState<ThemeConfig[]>([]);
+  const [selectedThemeId, setSelectedThemeId] = useState<string>('mystery_25d');
+  const [budgetTiers, setBudgetTiers] = useState<BudgetTierConfig[]>([]);
+  const [selectedBudgetTier, setSelectedBudgetTier] = useState<string>('free_motion');
+  const [topics, setTopics] = useState<TopicIdea[]>([]);
+  const [selectedTopicCategory, setSelectedTopicCategory] = useState<string>('all');
+  const [autoApplyTopicTheme, setAutoApplyTopicTheme] = useState<boolean>(true);
+  const [showTopics, setShowTopics] = useState(false);
+  const [customTopic, setCustomTopic] = useState('');
+  const [episodes, setEpisodes] = useState<EpisodeSummary[]>([]);
+  const [activeEpId, setActiveEpId] = useState<string>('');
+  const [activeLangTab, setActiveLangTab] = useState<'th' | 'en'>('th');
+  const [scriptTh, setScriptTh] = useState<EpisodeScript | null>(null);
+  const [scriptEn, setScriptEn] = useState<EpisodeScript | null>(null);
+  const [epFiles, setEpFiles] = useState<string[]>([]);
+  const [selectedLangs, setSelectedLangs] = useState<'both' | 'th' | 'en'>('both');
+  const [selectedRatios, setSelectedRatios] = useState<'both' | '16x9' | '9x16'>('both');
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [jobStatus, setJobStatus] = useState<string>('');
+  const [jobLogs, setJobLogs] = useState<string[]>([]);
+  const [statusMsg, setStatusMsg] = useState<string>('');
+  const [uploadingSceneId, setUploadingSceneId] = useState<number | null>(null);
+  const [copiedSceneKey, setCopiedSceneKey] = useState<string>('');
+  const [creationMode, setCreationMode] = useState<'template' | 'prompt' | 'api'>('template');
+  const [sceneCount, setSceneCount] = useState<number>(7);
+  const [hasGeminiKey, setHasGeminiKey] = useState<boolean>(false);
+  const [maskedGeminiKey, setMaskedGeminiKey] = useState<string>('');
+  const [geminiModel, setGeminiModel] = useState<string>('gemini-2.5-flash');
+  const [hasFalKey, setHasFalKey] = useState<boolean>(false);
+  const [maskedFalKey, setMaskedFalKey] = useState<string>('');
+  const [showApiSettings, setShowApiSettings] = useState<boolean>(false);
+  const [geminiKeyInput, setGeminiKeyInput] = useState<string>('');
+  const [falKeyInput, setFalKeyInput] = useState<string>('');
+  const [showKeysPlaintext, setShowKeysPlaintext] = useState<boolean>(false);
+  const [isSavingKeys, setIsSavingKeys] = useState<boolean>(false);
+  const [generatedPrompt, setGeneratedPrompt] = useState<string>('');
+  const [importJsonText, setImportJsonText] = useState<string>('');
+  const [isGeneratingScript, setIsGeneratingScript] = useState<boolean>(false);
+  const [scriptError, setScriptError] = useState<string>('');
+  const [isSyncingGdrive, setIsSyncingGdrive] = useState<boolean>(false);
+  const [comfyuiUrl, setComfyuiUrl] = useState<string>('http://127.0.0.1:8188');
+  const [comfyuiMode, setComfyuiMode] = useState<'video' | 'image'>('video');
+  const [comfyuiCheckpoint, setComfyuiCheckpoint] = useState<string>('');
+  const [hasCustomComfyuiWf, setHasCustomComfyuiWf] = useState<boolean>(false);
+  const [comfyStatus, setComfyStatus] = useState<{
+    online: boolean;
+    checkpoints: string[];
+    motionModels: string[];
+    hasVideoCombine: boolean;
+    checked: boolean;
+  }>({online: false, checkpoints: [], motionModels: [], hasVideoCombine: false, checked: false});
+  const [isCheckingComfy, setIsCheckingComfy] = useState<boolean>(false);
+
+  const loadAiConfig = async () => {
+    try {
+      const res = await fetch('/api/ai-config');
+      if (!res.ok) return;
+      const data = await res.json();
+      setHasGeminiKey(Boolean(data.hasGeminiKey));
+      setMaskedGeminiKey(data.maskedGeminiKey || '');
+      setHasFalKey(Boolean(data.hasFalKey));
+      setMaskedFalKey(data.maskedFalKey || '');
+      if (data.defaultModel) setGeminiModel(data.defaultModel);
+      if (data.comfyuiUrl) setComfyuiUrl(data.comfyuiUrl);
+      if (data.comfyuiMode === 'image' || data.comfyuiMode === 'video') setComfyuiMode(data.comfyuiMode);
+      if (typeof data.comfyuiCheckpoint === 'string') setComfyuiCheckpoint(data.comfyuiCheckpoint);
+      setHasCustomComfyuiWf(Boolean(data.hasCustomComfyuiWorkflow));
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleCheckComfyui = async (urlOverride?: string) => {
+    setIsCheckingComfy(true);
+    try {
+      const targetUrl = (urlOverride ?? comfyuiUrl).trim() || 'http://127.0.0.1:8188';
+      const res = await fetch(`/api/comfyui/status?url=${encodeURIComponent(targetUrl)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      setComfyStatus({
+        online: Boolean(data.online),
+        checkpoints: data.checkpoints || [],
+        motionModels: data.motionModels || [],
+        hasVideoCombine: Boolean(data.hasVideoCombine),
+        checked: true,
+      });
+      setHasCustomComfyuiWf(Boolean(data.hasCustomWorkflow));
+      if (data.online) {
+        setStatusMsg(
+          `Pinokio > ComfyUI Online! (${data.checkpoints?.length || 0} checkpoints${data.hasVideoCombine ? ' • Video nodes ready' : ''})`,
+        );
+      } else {
+        setStatusMsg(`ComfyUI offline at ${targetUrl} — Please Start ComfyUI inside Pinokio.`);
+      }
+    } finally {
+      setIsCheckingComfy(false);
+    }
+  };
+
+  const handleUploadComfyWorkflow = async (file: File) => {
+    try {
+      const raw = await file.text();
+      const res = await fetch('/api/comfyui/workflow', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({workflowJson: raw}),
+      });
+      const data = await res.json();
+      if (res.ok && data.saved) {
+        setHasCustomComfyuiWf(true);
+        setStatusMsg(`Saved ComfyUI API Workflow (${data.nodeCount} nodes) for automatic generation!`);
+      } else {
+        setStatusMsg(`Invalid ComfyUI workflow JSON: ${data.error}`);
+      }
+    } catch (err) {
+      setStatusMsg(`Failed to load workflow file: ${(err as Error).message}`);
+    }
+  };
+
+  const handleClearComfyWorkflow = async () => {
+    const res = await fetch('/api/comfyui/workflow', {method: 'DELETE'});
+    if (res.ok) {
+      setHasCustomComfyuiWf(false);
+      setStatusMsg('Cleared custom ComfyUI workflow (using built-in auto workflow).');
+    }
+  };
+
+  const handleSaveApiKeys = async (opts?: {clearGeminiKey?: boolean; clearFalKey?: boolean}) => {
+    setIsSavingKeys(true);
+    try {
+      const res = await fetch('/api/ai-config', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          geminiApiKey: geminiKeyInput.trim() || undefined,
+          falKey: falKeyInput.trim() || undefined,
+          geminiModel,
+          comfyuiUrl: comfyuiUrl.trim() || 'http://127.0.0.1:8188',
+          comfyuiMode,
+          comfyuiCheckpoint: comfyuiCheckpoint.trim(),
+          clearGeminiKey: opts?.clearGeminiKey,
+          clearFalKey: opts?.clearFalKey,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.saved) {
+        setHasGeminiKey(Boolean(data.hasGeminiKey));
+        setMaskedGeminiKey(data.maskedGeminiKey || '');
+        setHasFalKey(Boolean(data.hasFalKey));
+        setMaskedFalKey(data.maskedFalKey || '');
+        if (data.defaultModel) setGeminiModel(data.defaultModel);
+        if (data.comfyuiUrl) setComfyuiUrl(data.comfyuiUrl);
+        setGeminiKeyInput('');
+        setFalKeyInput('');
+        setStatusMsg('API keys & ComfyUI settings saved in .env');
+      } else {
+        setStatusMsg(`Failed to save API keys: ${data.error || 'error'}`);
+      }
+    } finally {
+      setIsSavingKeys(false);
+    }
+  };
+
+  const loadThemes = async () => {
+    const res = await fetch('/api/themes');
+    const data = await res.json();
+    setThemes(data.themes || []);
+  };
+
+  const loadBudgetTiers = async () => {
+    try {
+      const res = await fetch('/api/budget-tiers');
+      if (!res.ok) return;
+      const data = await res.json();
+      setBudgetTiers(data.tiers || []);
+    } catch {
+      // ignore
+    }
+  };
+
+  const loadEpisodes = async () => {
+    const res = await fetch('/api/episodes');
+    const data = await res.json();
+    setEpisodes(data.episodes || []);
+    if (!activeEpId && data.episodes?.length > 0) {
+      setActiveEpId(data.episodes[0].id);
+    }
+  };
+
+  const hydrateLegacyPrompts = <T extends EpisodeScript | null>(script: T, fallbackTheme: string): T => {
+    if (!script || themes.length === 0) return script;
+    if (!script.scenes.some((sc) => !hasFormattedThemePrompt(sc.visual_prompt))) return script;
+    return applyThemePromptsToScript(script, themes, script.theme_id || fallbackTheme) as T;
+  };
+
+  const loadEpisodeDetail = async (id: string) => {
+    if (!id) return;
+    const res = await fetch(`/api/episodes/${id}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    const detectedTheme = data.th?.theme_id || data.en?.theme_id || 'mystery_25d';
+    setScriptTh(hydrateLegacyPrompts(data.th, detectedTheme));
+    setScriptEn(hydrateLegacyPrompts(data.en, detectedTheme));
+    setEpFiles(data.files || []);
+    setSelectedThemeId(detectedTheme);
+  };
+
+  useEffect(() => {
+    loadThemes();
+    loadBudgetTiers();
+    loadEpisodes();
+    loadAiConfig();
+  }, []);
+
+  useEffect(() => {
+    if (themes.length === 0) return;
+    setScriptTh((prev) => hydrateLegacyPrompts(prev, selectedThemeId));
+    setScriptEn((prev) => hydrateLegacyPrompts(prev, selectedThemeId));
+  }, [themes, activeEpId]);
+
+  useEffect(() => {
+    if (activeEpId) loadEpisodeDetail(activeEpId);
+  }, [activeEpId]);
+
+  useEffect(() => {
+    if (!jobId) return;
+    const timer = setInterval(async () => {
+      const res = await fetch(`/api/jobs/${jobId}`);
+      if (!res.ok) return;
+      const job = await res.json();
+      setJobStatus(job.status);
+      setJobLogs(job.logs || []);
+      if (job.status === 'completed' || job.status === 'failed') {
+        clearInterval(timer);
+        loadEpisodeDetail(activeEpId);
+        loadEpisodes();
+      }
+    }, 1500);
+    return () => clearInterval(timer);
+  }, [jobId, activeEpId]);
+
+  const handleThemeChange = (nextTheme: string) => {
+    setSelectedThemeId(nextTheme);
+    if (scriptTh) setScriptTh(applyThemePromptsToScript(scriptTh, themes, nextTheme));
+    if (scriptEn) setScriptEn(applyThemePromptsToScript(scriptEn, themes, nextTheme));
+    setStatusMsg(`Theme switched to ${nextTheme} — Visual / AI Video Prompts updated (click Save or Run Pipeline to apply)`);
+  };
+
+  const handleCopyScenePrompt = async (sceneId: number, text: string) => {
+    if (!text) return;
+    await navigator.clipboard.writeText(text);
+    const key = `${activeLangTab}_${sceneId}`;
+    setCopiedSceneKey(key);
+    setStatusMsg(`Copied Scene ${sceneId} prompt (ready for Gemini)!`);
+    setTimeout(() => {
+      setCopiedSceneKey((cur) => (cur === key ? '' : cur));
+    }, 1800);
+  };
+
+  const handleFindTopics = async (category = selectedTopicCategory) => {
+    const res = await fetch(`/api/topics?category=${encodeURIComponent(category)}`);
+    const data = await res.json();
+    setTopics(data.topics || []);
+    setShowTopics(true);
+  };
+
+  const handleCreateEpisode = async (
+    topicTh: string,
+    topicEn: string,
+    topicId?: string,
+    recommendedTheme?: string,
+  ) => {
+    const themeToUse =
+      autoApplyTopicTheme && recommendedTheme ? recommendedTheme : selectedThemeId;
+    const res = await fetch('/api/episodes', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({topicId, topicTh, topicEn, themeId: themeToUse}),
+    });
+    const data = await res.json();
+    await loadEpisodes();
+    setActiveEpId(data.id);
+    setSelectedThemeId(themeToUse);
+    setShowTopics(false);
+    setStatusMsg(`Created ${data.id} (${data.th?.scenes?.length || 0} scenes • ${themeToUse})`);
+  };
+
+  const handleBuildPrompt = async () => {
+    setScriptError('');
+    if (!customTopic.trim()) {
+      setScriptError('Please enter a topic first.');
+      return;
+    }
+    const res = await fetch('/api/episodes/generate-script', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        topic: customTopic.trim(),
+        themeId: selectedThemeId,
+        sceneCount,
+        mode: 'prompt',
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setScriptError(data.error || 'Failed to build prompt');
+      return;
+    }
+    setGeneratedPrompt(data.prompt || '');
+    setStatusMsg('Prompt ready! Copy & paste into ChatGPT / Gemini web.');
+  };
+
+  const handleCopyPrompt = async () => {
+    if (!generatedPrompt) return;
+    await navigator.clipboard.writeText(generatedPrompt);
+    setStatusMsg('Prompt copied to clipboard!');
+  };
+
+  const handleImportJson = async () => {
+    setScriptError('');
+    if (!importJsonText.trim()) {
+      setScriptError('Paste the JSON output from ChatGPT / Gemini first.');
+      return;
+    }
+    setIsGeneratingScript(true);
+    try {
+      const res = await fetch('/api/episodes/import-json', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          themeId: selectedThemeId,
+          rawJson: importJsonText,
+          fallbackTitle: customTopic.trim() || 'Imported Story',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setScriptError(data.error || 'Failed to import JSON');
+        return;
+      }
+      await loadEpisodes();
+      setActiveEpId(data.id);
+      setImportJsonText('');
+      setStatusMsg(`Imported ${data.id} (${data.th?.scenes?.length || 0} scenes)!`);
+    } finally {
+      setIsGeneratingScript(false);
+    }
+  };
+
+  const handleGenerateViaApi = async () => {
+    setScriptError('');
+    if (!customTopic.trim()) {
+      setScriptError('Please enter a topic first.');
+      return;
+    }
+    setIsGeneratingScript(true);
+    try {
+      const res = await fetch('/api/episodes/generate-script', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          topic: customTopic.trim(),
+          themeId: selectedThemeId,
+          sceneCount,
+          mode: 'api',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setScriptError(data.error || 'API generation failed');
+        return;
+      }
+      await loadEpisodes();
+      setActiveEpId(data.id);
+      setStatusMsg(`AI generated ${data.id} (${data.th?.scenes?.length || 0} scenes via ${geminiModel})`);
+    } finally {
+      setIsGeneratingScript(false);
+    }
+  };
+
+  const handleSaveScripts = async () => {
+    if (!activeEpId) return;
+    const nextTh = scriptTh ? {...scriptTh, theme_id: selectedThemeId} : null;
+    const nextEn = scriptEn ? {...scriptEn, theme_id: selectedThemeId} : null;
+    await fetch(`/api/episodes/${activeEpId}/scripts`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({th: nextTh, en: nextEn}),
+    });
+    setStatusMsg('Scripts & theme saved.');
+  };
+
+  const handleGenerateVisualPrompts = async () => {
+    if (!activeEpId) return;
+    await handleSaveScripts();
+    const res = await fetch(`/api/episodes/${activeEpId}/generate-visuals`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        mode: selectedBudgetTier === 'free_motion' ? 'hybrid' : 'auto',
+        budgetTier: selectedBudgetTier,
+        aspect: selectedRatios === '9x16' ? '9x16' : '16x9',
+      }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      setStatusMsg('Generated visual_prompts.md & synced drop-in assets.');
+      loadEpisodeDetail(activeEpId);
+    } else {
+      setStatusMsg(`Visual sync error: ${data.error}`);
+    }
+  };
+
+  const handleSceneUpload = async (sceneId: number, file: File) => {
+    if (!activeEpId) return;
+    setUploadingSceneId(sceneId);
+    try {
+      const buf = await file.arrayBuffer();
+      const res = await fetch(
+        `/api/episodes/${activeEpId}/scenes/${sceneId}/upload?filename=${encodeURIComponent(file.name)}`,
+        {
+          method: 'POST',
+          headers: {'Content-Type': file.type || 'application/octet-stream'},
+          body: buf,
+        },
+      );
+      const data = await res.json();
+      if (data.uploaded) {
+        setStatusMsg(`Scene ${sceneId} replaced with ${file.name}`);
+        await loadEpisodeDetail(activeEpId);
+      } else {
+        setStatusMsg(`Upload failed: ${data.error}`);
+      }
+    } finally {
+      setUploadingSceneId(null);
+    }
+  };
+
+  const handleSyncGdrive = async () => {
+    setIsSyncingGdrive(true);
+    setStatusMsg('Syncing data with Google Drive...');
+    try {
+      const res = await fetch('/api/sync-gdrive', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({direction: 'both', scope: 'all'}),
+      });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        setStatusMsg(data.summary || 'Google Drive sync complete.');
+        await loadThemes();
+        await loadEpisodes();
+        if (activeEpId) await loadEpisodeDetail(activeEpId);
+      } else {
+        setStatusMsg(`Google Drive sync failed: ${data.error || 'Check K:\\My Drive\\Story-video-factory'}`);
+      }
+    } finally {
+      setIsSyncingGdrive(false);
+    }
+  };
+
+  const handleRunPipeline = async () => {
+    if (!activeEpId) return;
+    await handleSaveScripts();
+    const languages = selectedLangs === 'both' ? ['th', 'en'] : [selectedLangs];
+    const ratios = selectedRatios === 'both' ? ['16x9', '9x16'] : [selectedRatios];
+    const res = await fetch(`/api/episodes/${activeEpId}/run`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        languages,
+        ratios,
+        visualMode: selectedBudgetTier === 'free_motion' ? 'hybrid' : 'auto',
+        budgetTier: selectedBudgetTier,
+      }),
+    });
+    const data = await res.json();
+    setJobId(data.jobId);
+    setJobStatus('running');
+    setJobLogs(['Pipeline triggered...']);
+  };
+
+  const currentScript = activeLangTab === 'th' ? scriptTh : scriptEn;
+  const setCurrentScript = activeLangTab === 'th' ? setScriptTh : setScriptEn;
+
+  const updateScene = (index: number, patch: Partial<Scene>) => {
+    if (!currentScript) return;
+    const nextScenes = currentScript.scenes.map((sc, i) => (i === index ? {...sc, ...patch} : sc));
+    setCurrentScript({...currentScript, scenes: nextScenes});
+  };
+
+  const addScene = () => {
+    if (!currentScript) return;
+    const nextId =
+      currentScript.scenes.reduce((maxId, sc) => Math.max(maxId, Number(sc.id) || 0), 0) + 1;
+    const totalAfterAdd = currentScript.scenes.length + 1;
+    const themeObj = themes.find((t) => t.theme_id === selectedThemeId);
+    const newScene: Scene = {
+      id: nextId,
+      narration: activeLangTab === 'th' ? 'พิมพ์บทพากย์สำหรับฉากนี้...' : 'Enter narration for this scene...',
+      visual_prompt: formatThemedVisualPrompt({
+        rawPrompt: 'Atmospheric scene visual matching the narration.',
+        theme: themeObj,
+        themeId: selectedThemeId,
+        sceneId: nextId,
+        sceneIndex: currentScript.scenes.length,
+        totalScenes: totalAfterAdd,
+      }),
+      character_pose: 'explain',
+      camera_movement: 'zoom_slow_in',
+      sfx_cue: 'pin_drop',
+      on_screen_keyword: activeLangTab === 'th' ? `ฉากที่ ${nextId}` : `SCENE ${nextId}`,
+    };
+    setCurrentScript({...currentScript, scenes: [...currentScript.scenes, newScene]});
+  };
+
+  const removeScene = (index: number) => {
+    if (!currentScript || currentScript.scenes.length <= 1) return;
+    const nextScenes = currentScript.scenes.filter((_, i) => i !== index);
+    setCurrentScript({...currentScript, scenes: nextScenes});
+  };
+
+  const activeTheme = themes.find((t) => t.theme_id === selectedThemeId);
+  const activeTier = budgetTiers.find((b) => b.id === selectedBudgetTier);
+  const swatchColors = activeTheme ? Object.values(activeTheme.palette).slice(0, 6) : [];
+
+  const getEstimatedClipSummary = () => {
+    const nScenes = currentScript?.scenes?.length || sceneCount || 7;
+    if (selectedBudgetTier === 'free_motion') {
+      return {
+        cost: '0 - 0.20 บาท / คลิป',
+        outcome: `ใช้ธีม ${selectedThemeId} แบบ Motion SVG + Micro-Beats + Word-Pop Subtitles (หรือใช้ไฟล์ที่วางเองใน clips/images ฟรี)`,
+      };
+    }
+    if (selectedBudgetTier === 'smart_ai_images') {
+      const fluxMax = Math.max(1, Math.round(nScenes * 0.22));
+      const imgMin = Math.max(2, Math.round(nScenes * 1.0));
+      const imgMax = Math.max(3, Math.round(nScenes * 1.4));
+      return {
+        cost: `~${fluxMax} บาท (FLUX) หรือ ~${imgMin}-${imgMax} บาท (Imagen 3)`,
+        outcome: `ได้ภาพนิ่ง AI สไตล์ ${selectedThemeId} ครบ ${nScenes} ฉาก + Motion ซ้อน + Word-Pop Subtitles`,
+      };
+    }
+    if (selectedBudgetTier === 'hybrid_ai_video') {
+      return {
+        cost: '~19 - 25 บาท / คลิป (fal Kling 2 ฉาก + FLUX)',
+        outcome: `ฉากเปิด Hook + ฉากไคลแมกซ์ เป็นวิดีโอ AI ขยับจริง 5s ส่วนอีก ${Math.max(1, nScenes - 2)} ฉากเป็น Motion/ภาพนิ่งของ ${selectedThemeId}`,
+      };
+    }
+    if (selectedBudgetTier === 'comfyui_pinokio') {
+      return {
+        cost: '0 บาท / คลิป (รันบนการ์ดจอเครื่องผ่าน Pinokio > ComfyUI)',
+        outcome: `ส่ง Prompt ทั้ง ${nScenes} ฉากให้ ComfyUI (${comfyuiUrl}) เจนภาพ/วิดีโออัตโนมัติฟรีทั้งหมด ไม่เสียค่า API`,
+      };
+    }
+    const klingTotal = Math.round(nScenes * 9.5);
+    const veoTotal = Math.round(nScenes * 80);
+    return {
+      cost: `~${klingTotal} บาท (fal Kling) หรือ ~${veoTotal}+ บาท (Veo 2)`,
+      outcome: `ได้คลิปวิดีโอ AI เคลื่อนไหวสมจริงครบทั้ง ${nScenes} ฉาก (แนะนำใส่ FAL_KEY เพื่อคุมงบไม่ให้ไหลไป Veo 2)`,
+    };
+  };
+  const clipEstimate = getEstimatedClipSummary();
+
+  const mp4Files = epFiles.filter((f) => f.endsWith('.mp4'));
+  const pngFiles = epFiles.filter((f) => f.endsWith('.png'));
+  const srtFiles = epFiles.filter((f) => f.endsWith('.srt'));
+
+  return (
+    <div style={{minHeight: '100vh', background: '#0A0D14', color: '#FFFFFF', padding: '24px 32px'}}>
+      <header style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1E2738', paddingBottom: 16, marginBottom: 24, gap: 16, flexWrap: 'wrap'}}>
+        <div>
+          <div style={{fontSize: 12, letterSpacing: '0.16em', color: '#D49E35', fontWeight: 700}}>
+            MULTI-THEME VIDEO PRODUCTION STUDIO
+          </div>
+          <h1 style={{margin: '4px 0 0', fontSize: 26}}>Story Video Factory Dashboard</h1>
+        </div>
+        <div style={{display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap'}}>
+          {statusMsg && <span style={{color: '#C8BFA7', fontSize: 13}}>{statusMsg}</span>}
+          <button
+            onClick={() => setShowApiSettings((v) => !v)}
+            style={{
+              background: showApiSettings ? '#1E283B' : '#131822',
+              color: hasGeminiKey ? '#4ADE80' : '#F59E0B',
+              border: `1px solid ${hasGeminiKey ? '#22C55E' : '#F59E0B'}`,
+              padding: '10px 14px',
+              borderRadius: 6,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            {hasGeminiKey ? 'API Keys (Saved)' : 'API Keys (Setup)'}
+          </button>
+          <button
+            onClick={handleSyncGdrive}
+            disabled={isSyncingGdrive}
+            title="2-way sync episodes, assets, themes & scripts with Google Drive"
+            style={{background: '#0F172A', color: '#38BDF8', border: '1px solid #38BDF8', padding: '10px 14px', borderRadius: 6, fontWeight: 700, cursor: 'pointer'}}
+          >
+            {isSyncingGdrive ? 'Syncing Drive...' : 'Sync Google Drive'}
+          </button>
+          <button
+            onClick={handleGenerateVisualPrompts}
+            disabled={!activeEpId}
+            style={{background: '#1E283B', color: '#D49E35', border: '1px solid #D49E35', padding: '10px 16px', borderRadius: 6, fontWeight: 700, cursor: 'pointer'}}
+          >
+            Sync Drop-Ins & Prompts
+          </button>
+          <button
+            onClick={() => handleFindTopics(selectedTopicCategory)}
+            style={{background: '#C92A2A', color: '#FFF', border: 'none', padding: '10px 18px', borderRadius: 6, fontWeight: 700, cursor: 'pointer'}}
+          >
+            Explore Topics (5 Genres)
+          </button>
+        </div>
+      </header>
+
+      {showApiSettings && (
+        <section style={{background: '#131822', border: '1px solid #F59E0B', borderRadius: 10, padding: 18, marginBottom: 24}}>
+          <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12}}>
+            <div>
+              <h2 style={{margin: 0, fontSize: 16, color: '#F59E0B'}}>API Keys & Settings (Remembered in .env)</h2>
+              <div style={{fontSize: 12, color: '#9BA3B4', marginTop: 2}}>
+                Keys are saved locally to <code>D:\Story-video-factory\.env</code> and reused across restarts.
+              </div>
+            </div>
+            <div style={{display: 'flex', gap: 10, alignItems: 'center'}}>
+              <label style={{fontSize: 12, color: '#C8BFA7', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5}}>
+                <input
+                  type="checkbox"
+                  checked={showKeysPlaintext}
+                  onChange={(e) => setShowKeysPlaintext(e.target.checked)}
+                />
+                Show Keys
+              </label>
+              <button onClick={() => setShowApiSettings(false)} style={{background: 'transparent', color: '#9BA3B4', border: 'none', cursor: 'pointer'}}>Close</button>
+            </div>
+          </div>
+
+          <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14, alignItems: 'end'}}>
+            <div>
+              <div style={{display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 5}}>
+                <span style={{color: '#FFF', fontWeight: 600}}>GEMINI_API_KEY (Script & Imagen/Veo)</span>
+                <span style={{color: hasGeminiKey ? '#4ADE80' : '#9BA3B4'}}>
+                  {hasGeminiKey ? `Saved: ${maskedGeminiKey}` : 'Not set'}
+                </span>
+              </div>
+              <div style={{display: 'flex', gap: 6}}>
+                <input
+                  type={showKeysPlaintext ? 'text' : 'password'}
+                  value={geminiKeyInput}
+                  onChange={(e) => setGeminiKeyInput(e.target.value)}
+                  placeholder={hasGeminiKey ? 'Paste new key to replace...' : 'AIza...'}
+                  style={{flex: 1, padding: '8px 10px', background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 6, fontSize: 13}}
+                />
+                {hasGeminiKey && (
+                  <button
+                    onClick={() => handleSaveApiKeys({clearGeminiKey: true})}
+                    style={{background: '#2B151A', color: '#FCA5A5', border: '1px solid #C92A2A', borderRadius: 6, padding: '0 10px', cursor: 'pointer', fontSize: 12}}
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <div style={{display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 5}}>
+                <span style={{color: '#FFF', fontWeight: 600}}>Gemini Script Model</span>
+              </div>
+              <select
+                value={geminiModel}
+                onChange={(e) => setGeminiModel(e.target.value)}
+                style={{width: '100%', padding: '8px 10px', background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 6, fontSize: 13}}
+              >
+                <option value="gemini-2.5-flash">gemini-2.5-flash (Fast & Low Cost)</option>
+                <option value="gemini-2.5-pro">gemini-2.5-pro (Higher Reasoning)</option>
+                <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+              </select>
+            </div>
+
+            <div>
+              <div style={{display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 5}}>
+                <span style={{color: '#FFF', fontWeight: 600}}>FAL_KEY (Optional • Flux/Kling Video)</span>
+                <span style={{color: hasFalKey ? '#4ADE80' : '#9BA3B4'}}>
+                  {hasFalKey ? `Saved: ${maskedFalKey}` : 'Not set'}
+                </span>
+              </div>
+              <div style={{display: 'flex', gap: 6}}>
+                <input
+                  type={showKeysPlaintext ? 'text' : 'password'}
+                  value={falKeyInput}
+                  onChange={(e) => setFalKeyInput(e.target.value)}
+                  placeholder={hasFalKey ? 'Paste new key to replace...' : 'Optional fal.ai key'}
+                  style={{flex: 1, padding: '8px 10px', background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 6, fontSize: 13}}
+                />
+                {hasFalKey && (
+                  <button
+                    onClick={() => handleSaveApiKeys({clearFalKey: true})}
+                    style={{background: '#2B151A', color: '#FCA5A5', border: '1px solid #C92A2A', borderRadius: 6, padding: '0 10px', cursor: 'pointer', fontSize: 12}}
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <button
+                onClick={() => handleSaveApiKeys()}
+                disabled={isSavingKeys}
+                style={{width: '100%', padding: '9px 16px', background: '#F59E0B', color: '#0A0D14', fontWeight: 700, border: 'none', borderRadius: 6, cursor: 'pointer'}}
+              >
+                {isSavingKeys ? 'Saving...' : 'Save & Remember Keys'}
+              </button>
+            </div>
+          </div>
+
+          <div style={{marginTop: 14, paddingTop: 14, borderTop: '1px solid #1E2738', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, alignItems: 'end'}}>
+            <div>
+              <div style={{display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 5}}>
+                <span style={{color: '#38BDF8', fontWeight: 700}}>Pinokio &gt; ComfyUI URL (Free Local AI)</span>
+                <span style={{color: comfyStatus.checked ? (comfyStatus.online ? '#4ADE80' : '#FCA5A5') : '#9BA3B4'}}>
+                  {comfyStatus.checked ? (comfyStatus.online ? 'Online' : 'Offline') : 'Not checked'}
+                </span>
+              </div>
+              <div style={{display: 'flex', gap: 6}}>
+                <input
+                  value={comfyuiUrl}
+                  onChange={(e) => setComfyuiUrl(e.target.value)}
+                  placeholder="http://127.0.0.1:8188"
+                  style={{flex: 1, padding: '8px 10px', background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 6, fontSize: 12}}
+                />
+                <button
+                  type="button"
+                  onClick={() => handleCheckComfyui()}
+                  disabled={isCheckingComfy}
+                  style={{background: '#1E283B', color: '#38BDF8', border: '1px solid #38BDF8', borderRadius: 6, padding: '0 10px', cursor: 'pointer', fontSize: 12, fontWeight: 700}}
+                >
+                  {isCheckingComfy ? '...' : 'Test'}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <div style={{fontSize: 12, marginBottom: 5, color: '#FFF', fontWeight: 600}}>ComfyUI Output Mode</div>
+              <select
+                value={comfyuiMode}
+                onChange={(e) => setComfyuiMode(e.target.value as 'video' | 'image')}
+                style={{width: '100%', padding: '8px 10px', background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 6, fontSize: 12}}
+              >
+                <option value="video">AI Video (.mp4 via Custom API Workflow / AnimateDiff)</option>
+                <option value="image">AI Image (.png + Remotion Motion • Fast)</option>
+              </select>
+            </div>
+
+            <div>
+              <div style={{fontSize: 12, marginBottom: 5, color: '#FFF', fontWeight: 600}}>ComfyUI Checkpoint (Optional)</div>
+              {comfyStatus.checkpoints.length > 0 ? (
+                <select
+                  value={comfyuiCheckpoint}
+                  onChange={(e) => setComfyuiCheckpoint(e.target.value)}
+                  style={{width: '100%', padding: '8px 10px', background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 6, fontSize: 12}}
+                >
+                  <option value="">Auto (First detected: {comfyStatus.checkpoints[0]})</option>
+                  {comfyStatus.checkpoints.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  value={comfyuiCheckpoint}
+                  onChange={(e) => setComfyuiCheckpoint(e.target.value)}
+                  placeholder="Auto-detect first installed checkpoint"
+                  style={{width: '100%', boxSizing: 'border-box', padding: '8px 10px', background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 6, fontSize: 12}}
+                />
+              )}
+            </div>
+
+            <div>
+              <div style={{display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 5}}>
+                <span style={{color: '#FFF', fontWeight: 600}}>Custom API Workflow (.json)</span>
+                <span style={{color: hasCustomComfyuiWf ? '#4ADE80' : '#9BA3B4'}}>
+                  {hasCustomComfyuiWf ? 'Custom Loaded' : 'Built-in Default'}
+                </span>
+              </div>
+              <div style={{display: 'flex', gap: 6}}>
+                <label style={{flex: 1, textAlign: 'center', padding: '8px 10px', background: '#1E283B', color: '#D49E35', border: '1px solid #D49E35', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer'}}>
+                  Upload API JSON
+                  <input
+                    type="file"
+                    accept=".json"
+                    style={{display: 'none'}}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleUploadComfyWorkflow(f);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+                {hasCustomComfyuiWf && (
+                  <button
+                    type="button"
+                    onClick={handleClearComfyWorkflow}
+                    style={{background: '#2B151A', color: '#FCA5A5', border: '1px solid #C92A2A', borderRadius: 6, padding: '0 10px', cursor: 'pointer', fontSize: 12}}
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {showTopics && (
+        <section style={{background: '#131822', border: '1px solid #263147', borderRadius: 10, padding: 18, marginBottom: 24}}>
+          <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10}}>
+            <div>
+              <h2 style={{margin: 0, fontSize: 17, color: '#D49E35'}}>Explore Story Topics (Multi-Genre)</h2>
+              <label style={{display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#9BA3B4', marginTop: 6, cursor: 'pointer'}}>
+                <input
+                  type="checkbox"
+                  checked={autoApplyTopicTheme}
+                  onChange={(e) => setAutoApplyTopicTheme(e.target.checked)}
+                />
+                <span>สลับไปใช้ธีมแนะนำของเรื่องนั้นอัตโนมัติ (Auto-switch recommended theme)</span>
+              </label>
+            </div>
+            <button onClick={() => setShowTopics(false)} style={{background: 'transparent', color: '#9BA3B4', border: 'none', cursor: 'pointer'}}>Close</button>
+          </div>
+
+          <div style={{display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14}}>
+            {TOPIC_CATEGORIES.map((cat) => (
+              <button
+                key={cat.id}
+                onClick={() => {
+                  setSelectedTopicCategory(cat.id);
+                  handleFindTopics(cat.id);
+                }}
+                style={{
+                  padding: '7px 14px',
+                  borderRadius: 99,
+                  border: selectedTopicCategory === cat.id ? '1px solid #D49E35' : '1px solid #2A354A',
+                  background: selectedTopicCategory === cat.id ? '#D49E35' : '#0A0D14',
+                  color: selectedTopicCategory === cat.id ? '#0A0D14' : '#C8BFA7',
+                  fontWeight: 700,
+                  fontSize: 12,
+                  cursor: 'pointer',
+                }}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
+
+          <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12}}>
+            {topics.map((t) => (
+              <div key={t.id} style={{background: '#0E131D', border: '1px solid #232C3D', borderRadius: 8, padding: 14, display: 'flex', flexDirection: 'column', justifyContent: 'space-between'}}>
+                <div>
+                  <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 6}}>
+                    <span style={{fontSize: 11, background: '#1E283B', color: '#38BDF8', padding: '2px 8px', borderRadius: 4, fontWeight: 700}}>
+                      {t.category_label_th || t.category || 'เรื่องเล่า'}
+                    </span>
+                    {t.recommended_theme && (
+                      <span style={{fontSize: 11, color: '#4ADE80'}}>
+                        แนะนำ: {t.recommended_theme}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{fontWeight: 700, marginBottom: 4}}>{t.title_th}</div>
+                  <div style={{fontSize: 13, color: '#D49E35', marginBottom: 8}}>{t.title_en}</div>
+                  <p style={{fontSize: 12, color: '#C8BFA7', margin: '0 0 12px'}}>{t.hook_th}</p>
+                </div>
+                <button
+                  onClick={() => handleCreateEpisode(t.title_th, t.title_en, t.id, t.recommended_theme)}
+                  style={{alignSelf: 'flex-start', background: '#1F2A3D', color: '#FFF', border: '1px solid #D49E35', padding: '6px 12px', borderRadius: 5, cursor: 'pointer', fontSize: 12, fontWeight: 600}}
+                >
+                  Use This Topic
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <div style={{display: 'grid', gridTemplateColumns: '320px 1fr', gap: 24}}>
+        {/* Left Sidebar: Theme Selector, Episodes & Run Controls */}
+        <aside style={{display: 'flex', flexDirection: 'column', gap: 18}}>
+          <div style={{background: '#131822', border: '1px solid #1E2738', borderRadius: 10, padding: 16}}>
+            <h3 style={{margin: '0 0 10px', fontSize: 15, color: '#D49E35'}}>Visual Style / Theme</h3>
+            <select
+              value={selectedThemeId}
+              onChange={(e) => handleThemeChange(e.target.value)}
+              style={{width: '100%', padding: 9, background: '#0A0D14', color: '#FFF', border: '1px solid #D49E35', borderRadius: 6, marginBottom: 10, fontWeight: 600}}
+            >
+              {themes.map((t) => (
+                <option key={t.theme_id} value={t.theme_id}>
+                  {t.name} ({t.theme_id})
+                </option>
+              ))}
+            </select>
+            {activeTheme && (
+              <div>
+                <div style={{fontSize: 12, color: '#C8BFA7', marginBottom: 10}}>{activeTheme.description}</div>
+                <div style={{display: 'flex', gap: 6, alignItems: 'center', marginBottom: 10}}>
+                  <span style={{fontSize: 11, color: '#9BA3B4', marginRight: 4}}>Palette:</span>
+                  {swatchColors.map((hex, i) => (
+                    <span
+                      key={i}
+                      title={hex}
+                      style={{width: 20, height: 20, borderRadius: 4, backgroundColor: hex, border: '1px solid rgba(255,255,255,0.28)', display: 'inline-block'}}
+                    />
+                  ))}
+                </div>
+                <button
+                  onClick={() => handleThemeChange(selectedThemeId)}
+                  style={{width: '100%', padding: '6px 8px', background: '#0A0D14', color: '#D49E35', border: '1px solid #2A354A', borderRadius: 6, fontSize: 11, fontWeight: 600, cursor: 'pointer'}}
+                >
+                  Sync Detailed Style & Continuity to All Scene Prompts
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div style={{background: '#131822', border: '1px solid #1E2738', borderRadius: 10, padding: 16}}>
+            <h3 style={{margin: '0 0 10px', fontSize: 15, color: '#D49E35'}}>Create New Episode</h3>
+            <input
+              value={customTopic}
+              onChange={(e) => setCustomTopic(e.target.value)}
+              placeholder="Enter story or mystery topic..."
+              style={{width: '100%', boxSizing: 'border-box', padding: '9px 10px', background: '#0A0D14', border: '1px solid #2A354A', color: '#FFF', borderRadius: 6, marginBottom: 10}}
+            />
+
+            <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10}}>
+              <span style={{fontSize: 12, color: '#9BA3B4'}}>Scenes:</span>
+              <select
+                value={sceneCount}
+                onChange={(e) => setSceneCount(Number(e.target.value))}
+                style={{background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 5, padding: '4px 8px', fontSize: 12}}
+              >
+                {[5, 6, 7, 8].map((n) => (
+                  <option key={n} value={n}>{n} scenes (~{n * 7}s)</option>
+                ))}
+              </select>
+            </div>
+
+            <div style={{display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 12, background: '#0A0D14', padding: 10, borderRadius: 6, border: '1px solid #1E2738'}}>
+              <label style={{display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, cursor: 'pointer'}}>
+                <input
+                  type="radio"
+                  name="creationMode"
+                  checked={creationMode === 'template'}
+                  onChange={() => {setCreationMode('template'); setScriptError('');}}
+                />
+                <span>Starter Template (Free • 6 scenes)</span>
+              </label>
+              <label style={{display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, cursor: 'pointer', color: '#38BDF8'}}>
+                <input
+                  type="radio"
+                  name="creationMode"
+                  checked={creationMode === 'prompt'}
+                  onChange={() => {setCreationMode('prompt'); setScriptError('');}}
+                />
+                <span>Copy Prompt / Import JSON (Free)</span>
+              </label>
+              <label style={{display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, cursor: 'pointer', color: '#F59E0B'}}>
+                <input
+                  type="radio"
+                  name="creationMode"
+                  checked={creationMode === 'api'}
+                  onChange={() => {setCreationMode('api'); setScriptError('');}}
+                />
+                <span>
+                  Gemini API ({hasGeminiKey ? 'Key Ready' : 'No Key in .env'})
+                </span>
+              </label>
+            </div>
+
+            {scriptError && (
+              <div style={{marginBottom: 10, padding: 8, background: 'rgba(201, 42, 42, 0.2)', border: '1px solid #C92A2A', borderRadius: 5, fontSize: 12, color: '#FCA5A5'}}>
+                {scriptError}
+              </div>
+            )}
+
+            {creationMode === 'template' && (
+              <button
+                onClick={() => customTopic.trim() && handleCreateEpisode(customTopic.trim(), customTopic.trim())}
+                style={{width: '100%', padding: '9px', background: '#D49E35', color: '#0A0D14', fontWeight: 700, border: 'none', borderRadius: 6, cursor: 'pointer'}}
+              >
+                Create From Template
+              </button>
+            )}
+
+            {creationMode === 'prompt' && (
+              <div style={{display: 'flex', flexDirection: 'column', gap: 8}}>
+                <button
+                  onClick={handleBuildPrompt}
+                  style={{width: '100%', padding: '8px', background: '#1E283B', color: '#38BDF8', fontWeight: 700, border: '1px solid #38BDF8', borderRadius: 6, cursor: 'pointer', fontSize: 12}}
+                >
+                  1. Generate Prompt for ChatGPT / Gemini
+                </button>
+
+                {generatedPrompt && (
+                  <div style={{display: 'flex', flexDirection: 'column', gap: 6}}>
+                    <textarea
+                      readOnly
+                      rows={4}
+                      value={generatedPrompt}
+                      style={{width: '100%', boxSizing: 'border-box', background: '#07090E', color: '#9BA3B4', border: '1px solid #2A354A', borderRadius: 6, padding: 7, fontSize: 11}}
+                    />
+                    <button
+                      onClick={handleCopyPrompt}
+                      style={{width: '100%', padding: '6px', background: '#0F172A', color: '#FFF', border: '1px solid #475569', borderRadius: 5, cursor: 'pointer', fontSize: 12}}
+                    >
+                      Copy Prompt to Clipboard
+                    </button>
+                  </div>
+                )}
+
+                <textarea
+                  rows={4}
+                  value={importJsonText}
+                  onChange={(e) => setImportJsonText(e.target.value)}
+                  placeholder="2. Paste JSON result from ChatGPT / Gemini here..."
+                  style={{width: '100%', boxSizing: 'border-box', background: '#07090E', color: '#FFF', border: '1px solid #2A354A', borderRadius: 6, padding: 8, fontSize: 11}}
+                />
+                <button
+                  onClick={handleImportJson}
+                  disabled={isGeneratingScript}
+                  style={{width: '100%', padding: '9px', background: '#38BDF8', color: '#0A0D14', fontWeight: 700, border: 'none', borderRadius: 6, cursor: 'pointer'}}
+                >
+                  {isGeneratingScript ? 'Importing...' : 'Import JSON & Create Episode'}
+                </button>
+              </div>
+            )}
+
+            {creationMode === 'api' && (
+              <div style={{display: 'flex', flexDirection: 'column', gap: 8}}>
+                <div style={{fontSize: 11, color: hasGeminiKey ? '#C8BFA7' : '#FCA5A5', lineHeight: 1.4}}>
+                  {hasGeminiKey
+                    ? `Ready (${maskedGeminiKey} • ${geminiModel}). Billed per token if paid billing is enabled.`
+                    : 'No GEMINI_API_KEY saved yet.'}
+                </div>
+                {!hasGeminiKey && (
+                  <button
+                    onClick={() => setShowApiSettings(true)}
+                    style={{width: '100%', padding: '7px', background: '#1E283B', color: '#F59E0B', border: '1px solid #F59E0B', borderRadius: 6, cursor: 'pointer', fontSize: 12, fontWeight: 600}}
+                  >
+                    + Enter & Save API Key
+                  </button>
+                )}
+                <button
+                  onClick={handleGenerateViaApi}
+                  disabled={isGeneratingScript || !hasGeminiKey}
+                  style={{
+                    width: '100%',
+                    padding: '9px',
+                    background: hasGeminiKey ? '#F59E0B' : '#334155',
+                    color: hasGeminiKey ? '#0A0D14' : '#94A3B8',
+                    fontWeight: 700,
+                    border: 'none',
+                    borderRadius: 6,
+                    cursor: hasGeminiKey ? 'pointer' : 'not-allowed',
+                  }}
+                >
+                  {isGeneratingScript ? 'Generating via Gemini...' : `Generate ${sceneCount}-Scene AI Script`}
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div style={{background: '#131822', border: '1px solid #1E2738', borderRadius: 10, padding: 16}}>
+            <h3 style={{margin: '0 0 10px', fontSize: 15, color: '#D49E35'}}>Episodes</h3>
+            <div style={{display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 260, overflowY: 'auto'}}>
+              {episodes.map((ep) => (
+                <button
+                  key={ep.id}
+                  onClick={() => setActiveEpId(ep.id)}
+                  style={{
+                    textAlign: 'left',
+                    padding: '10px 12px',
+                    borderRadius: 6,
+                    cursor: 'pointer',
+                    background: activeEpId === ep.id ? '#1E283B' : '#0D111A',
+                    border: activeEpId === ep.id ? '1px solid #D49E35' : '1px solid #1E2738',
+                    color: '#FFF',
+                  }}
+                >
+                  <div style={{fontSize: 11, color: '#9BA3B4'}}>
+                    {ep.id} • {ep.theme_id || 'mystery_25d'}
+                  </div>
+                  <div style={{fontSize: 14, fontWeight: 600}}>{ep.title}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div style={{background: '#131822', border: '1px solid #1E2738', borderRadius: 10, padding: 16}}>
+            <h3 style={{margin: '0 0 12px', fontSize: 15, color: '#D49E35'}}>Render & Budget Settings</h3>
+
+            <label style={{display: 'block', fontSize: 12, color: '#9BA3B4', marginBottom: 6}}>
+              Budget & Production Tier (All Themes)
+            </label>
+            <select
+              value={selectedBudgetTier}
+              onChange={(e) => setSelectedBudgetTier(e.target.value)}
+              style={{width: '100%', padding: 8, background: '#0A0D14', color: '#4ADE80', border: '1px solid #22C55E', borderRadius: 6, marginBottom: 8, fontWeight: 700, fontSize: 12}}
+            >
+              {budgetTiers.length > 0 ? (
+                budgetTiers.map((tier) => (
+                  <option key={tier.id} value={tier.id}>
+                    {tier.name_th} ({tier.estimated_thb})
+                  </option>
+                ))
+              ) : (
+                <>
+                  <option value="free_motion">ประหยัดสุด (0 - 0.20 บาท/คลิป)</option>
+                  <option value="smart_ai_images">ภาพ AI คมชัด + Motion (~1 - 10 บาท/คลิป)</option>
+                  <option value="hybrid_ai_video">Hybrid: วิดีโอ AI 2 ฉากสำคัญ (~18 - 25 บาท/คลิป)</option>
+                  <option value="full_ai_cinema">จัดเต็ม: วิดีโอ AI ทุกฉาก (~67 - 500+ บาท/คลิป)</option>
+                  <option value="comfyui_pinokio">Pinokio &gt; ComfyUI อัตโนมัติ (ฟรี 0฿ • การ์ดจอเครื่อง)</option>
+                </>
+              )}
+            </select>
+
+            <div style={{background: '#0A0D14', border: '1px solid #223047', borderRadius: 6, padding: 10, marginBottom: 12}}>
+              <div style={{fontSize: 12, fontWeight: 700, color: '#4ADE80', marginBottom: 4}}>
+                งบประมาณ: {clipEstimate.cost}
+              </div>
+              <div style={{fontSize: 11, color: '#C8BFA7', lineHeight: 1.45}}>
+                {activeTier ? activeTier.description_th : clipEstimate.outcome}
+              </div>
+              <div style={{fontSize: 11, color: '#38BDF8', marginTop: 5, lineHeight: 1.4}}>
+                ผลลัพธ์: {clipEstimate.outcome}
+              </div>
+              {selectedBudgetTier === 'comfyui_pinokio' && (
+                <div style={{marginTop: 8, paddingTop: 8, borderTop: '1px solid #1E2738', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6}}>
+                  <span style={{fontSize: 11, color: comfyStatus.checked ? (comfyStatus.online ? '#4ADE80' : '#FCA5A5') : '#F59E0B'}}>
+                    {comfyStatus.checked
+                      ? comfyStatus.online
+                        ? `ComfyUI Ready (${comfyStatus.checkpoints.length} models)`
+                        : 'Offline — Start ComfyUI in Pinokio'
+                      : `Target: ${comfyuiUrl}`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleCheckComfyui()}
+                    disabled={isCheckingComfy}
+                    style={{background: '#1E283B', color: '#38BDF8', border: '1px solid #38BDF8', borderRadius: 4, padding: '3px 8px', fontSize: 11, fontWeight: 700, cursor: 'pointer'}}
+                  >
+                    {isCheckingComfy ? 'Checking...' : 'Check ComfyUI'}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <label style={{display: 'block', fontSize: 12, color: '#9BA3B4', marginBottom: 6}}>Languages</label>
+            <select
+              value={selectedLangs}
+              onChange={(e) => setSelectedLangs(e.target.value as 'both' | 'th' | 'en')}
+              style={{width: '100%', padding: 8, background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 6, marginBottom: 12}}
+            >
+              <option value="both">Both (TH + EN)</option>
+              <option value="th">Thai Only (TH)</option>
+              <option value="en">English Only (EN)</option>
+            </select>
+
+            <label style={{display: 'block', fontSize: 12, color: '#9BA3B4', marginBottom: 6}}>Aspect Ratios</label>
+            <select
+              value={selectedRatios}
+              onChange={(e) => setSelectedRatios(e.target.value as 'both' | '16x9' | '9x16')}
+              style={{width: '100%', padding: 8, background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 6, marginBottom: 14}}
+            >
+              <option value="both">Both (16:9 + 9:16)</option>
+              <option value="16x9">Landscape 16:9</option>
+              <option value="9x16">Vertical 9:16</option>
+            </select>
+
+            <button
+              onClick={handleRunPipeline}
+              disabled={!activeEpId || jobStatus === 'running'}
+              style={{width: '100%', padding: '11px', background: '#C92A2A', color: '#FFF', fontWeight: 700, border: 'none', borderRadius: 6, cursor: 'pointer'}}
+            >
+              {jobStatus === 'running' ? 'Pipeline Running...' : 'Run Full Pipeline'}
+            </button>
+
+            {jobLogs.length > 0 && (
+              <pre style={{marginTop: 12, maxHeight: 180, overflow: 'auto', background: '#07090E', padding: 10, borderRadius: 6, fontSize: 11, color: '#C8BFA7'}}>
+                {jobLogs.slice(-25).join('\n')}
+              </pre>
+            )}
+          </div>
+        </aside>
+
+        {/* Main Panel: Bilingual Script, Pose/Prompt Editor, Per-Scene Upload & Previews */}
+        <main style={{display: 'flex', flexDirection: 'column', gap: 20}}>
+          <div style={{background: '#131822', border: '1px solid #1E2738', borderRadius: 10, padding: 20}}>
+            <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16}}>
+              <div style={{display: 'flex', gap: 8}}>
+                {(['th', 'en'] as const).map((l) => (
+                  <button
+                    key={l}
+                    onClick={() => setActiveLangTab(l)}
+                    style={{
+                      padding: '8px 16px',
+                      borderRadius: 6,
+                      border: 'none',
+                      cursor: 'pointer',
+                      fontWeight: 700,
+                      background: activeLangTab === l ? '#D49E35' : '#0A0D14',
+                      color: activeLangTab === l ? '#0A0D14' : '#9BA3B4',
+                    }}
+                  >
+                    {l === 'th' ? 'Thai Script (TH)' : 'English Script (EN)'}
+                  </button>
+                ))}
+              </div>
+              <button
+                onClick={handleSaveScripts}
+                style={{background: '#1E283B', color: '#FFF', border: '1px solid #D49E35', padding: '8px 16px', borderRadius: 6, cursor: 'pointer', fontWeight: 600}}
+              >
+                Save Script Changes
+              </button>
+            </div>
+
+            {currentScript ? (
+              <div style={{display: 'flex', flexDirection: 'column', gap: 14}}>
+                <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr 220px', gap: 10}}>
+                  <input
+                    value={currentScript.cover?.title || ''}
+                    onChange={(e) => setCurrentScript({...currentScript, cover: {...currentScript.cover, title: e.target.value}})}
+                    placeholder="Cover Title"
+                    style={{padding: 9, background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 6}}
+                  />
+                  <input
+                    value={currentScript.cover?.subtitle || ''}
+                    onChange={(e) => setCurrentScript({...currentScript, cover: {...currentScript.cover, subtitle: e.target.value}})}
+                    placeholder="Cover Subtitle"
+                    style={{padding: 9, background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 6}}
+                  />
+                  <input
+                    value={currentScript.cover?.topic_badge || ''}
+                    onChange={(e) => setCurrentScript({...currentScript, cover: {...currentScript.cover, topic_badge: e.target.value}})}
+                    placeholder="Badge"
+                    style={{padding: 9, background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 6}}
+                  />
+                </div>
+
+                {currentScript.scenes.map((sc, idx) => (
+                  <div key={sc.id} style={{background: '#0B0F17', border: '1px solid #20293A', borderRadius: 8, padding: 14}}>
+                    <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 8}}>
+                      <div style={{display: 'flex', alignItems: 'center', gap: 10}}>
+                        <span style={{color: '#D49E35', fontWeight: 700, fontSize: 13}}>
+                          SCENE {sc.id}
+                        </span>
+                        {currentScript.scenes.length > 1 && (
+                          <button
+                            onClick={() => removeScene(idx)}
+                            style={{background: 'transparent', color: '#9BA3B4', border: '1px solid #2A354A', borderRadius: 4, padding: '2px 7px', fontSize: 11, cursor: 'pointer'}}
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                      <div style={{display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center'}}>
+                        <select
+                          title="Scene Type Override"
+                          value={sc.scene_type || ''}
+                          onChange={(e) => {
+                            const nextOverride = e.target.value || undefined;
+                            const effThemeId = nextOverride || selectedThemeId;
+                            const themeObj = themes.find((t) => t.theme_id === effThemeId);
+                            const formattedPrompt = formatThemedVisualPrompt({
+                              rawPrompt: sc.visual_prompt,
+                              theme: themeObj,
+                              themeId: effThemeId,
+                              sceneId: sc.id,
+                              sceneIndex: idx,
+                              totalScenes: currentScript.scenes.length,
+                            });
+                            updateScene(idx, {scene_type: nextOverride, visual_prompt: formattedPrompt});
+                          }}
+                          style={{background: '#131822', color: '#38BDF8', border: '1px solid #2A354A', borderRadius: 4, padding: '4px 8px', fontSize: 12}}
+                        >
+                          <option value="">Theme Default ({selectedThemeId})</option>
+                          {themes.map((t) => (
+                            <option key={t.theme_id} value={t.theme_id}>
+                              Override: {t.theme_id}
+                            </option>
+                          ))}
+                        </select>
+
+                        <select
+                          title="Character Pose (Stick Figure)"
+                          value={sc.character_pose || 'explain'}
+                          onChange={(e) => updateScene(idx, {character_pose: e.target.value})}
+                          style={{background: '#131822', color: '#F59E0B', border: '1px solid #2A354A', borderRadius: 4, padding: '4px 8px', fontSize: 12}}
+                        >
+                          {POSE_KEYS.map((p) => <option key={p} value={p}>Pose: {p}</option>)}
+                        </select>
+
+                        <select
+                          title="Prop Icon (Stick Figure)"
+                          value={sc.prop_icon || ''}
+                          onChange={(e) => updateScene(idx, {prop_icon: e.target.value || undefined})}
+                          style={{background: '#131822', color: '#C8BFA7', border: '1px solid #2A354A', borderRadius: 4, padding: '4px 8px', fontSize: 12}}
+                        >
+                          {PROP_KEYS.map((p) => <option key={p || 'auto'} value={p}>Prop: {p || 'auto'}</option>)}
+                        </select>
+
+                        <select
+                          value={sc.camera_movement || 'zoom_slow_in'}
+                          onChange={(e) => updateScene(idx, {camera_movement: e.target.value as Scene['camera_movement']})}
+                          style={{background: '#131822', color: '#FFF', border: '1px solid #2A354A', borderRadius: 4, padding: '4px 8px', fontSize: 12}}
+                        >
+                          {CAM_KEYS.map((c) => <option key={c} value={c}>{c}</option>)}
+                        </select>
+
+                        <select
+                          value={sc.sfx_cue || 'impact_sub'}
+                          onChange={(e) => updateScene(idx, {sfx_cue: e.target.value})}
+                          style={{background: '#131822', color: '#FFF', border: '1px solid #2A354A', borderRadius: 4, padding: '4px 8px', fontSize: 12}}
+                        >
+                          {SFX_KEYS.map((s) => <option key={s} value={s}>{s}</option>)}
+                        </select>
+
+                        <input
+                          value={sc.on_screen_keyword || ''}
+                          onChange={(e) => updateScene(idx, {on_screen_keyword: e.target.value})}
+                          placeholder="Keyword"
+                          style={{background: '#131822', color: '#D49E35', border: '1px solid #2A354A', borderRadius: 4, padding: '4px 8px', fontSize: 12, width: 140}}
+                        />
+                      </div>
+                    </div>
+
+                    <label style={{display: 'block', fontSize: 11, color: '#9BA3B4', marginBottom: 4}}>Narration</label>
+                    <textarea
+                      rows={2}
+                      value={sc.narration}
+                      onChange={(e) => updateScene(idx, {narration: e.target.value})}
+                      style={{width: '100%', boxSizing: 'border-box', background: '#07090E', color: '#FFF', border: '1px solid #242E42', borderRadius: 6, padding: 8, fontSize: 14, marginBottom: 8}}
+                    />
+
+                    <div style={{display: 'grid', gridTemplateColumns: '1fr auto', gap: 10, alignItems: 'end'}}>
+                      <div>
+                        <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4}}>
+                          <label style={{fontSize: 11, color: '#9BA3B4'}}>
+                            Visual / AI Video Prompt{' '}
+                            <span style={{color: '#D49E35', fontWeight: 600}}>
+                              ({sc.scene_type || selectedThemeId} • Gemini Continuity Ready)
+                            </span>
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyScenePrompt(sc.id, sc.visual_prompt || '')}
+                            style={{
+                              background: copiedSceneKey === `${activeLangTab}_${sc.id}` ? '#166534' : '#1E283B',
+                              color: copiedSceneKey === `${activeLangTab}_${sc.id}` ? '#BBF7D0' : '#38BDF8',
+                              border: '1px solid #2A354A',
+                              borderRadius: 4,
+                              padding: '2px 8px',
+                              fontSize: 11,
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {copiedSceneKey === `${activeLangTab}_${sc.id}` ? 'Copied!' : 'Copy Prompt (Gemini)'}
+                          </button>
+                        </div>
+                        <textarea
+                          rows={5}
+                          value={sc.visual_prompt || ''}
+                          onChange={(e) => updateScene(idx, {visual_prompt: e.target.value})}
+                          placeholder="Describe scene visuals or AI video motion..."
+                          style={{width: '100%', boxSizing: 'border-box', background: '#07090E', color: '#C8BFA7', border: '1px solid #242E42', borderRadius: 6, padding: '7px 9px', fontSize: 12, lineHeight: 1.45, fontFamily: 'inherit'}}
+                        />
+                      </div>
+
+                      <label
+                        style={{
+                          background: '#1E283B',
+                          color: '#FFF',
+                          border: '1px solid #38BDF8',
+                          padding: '7px 12px',
+                          borderRadius: 6,
+                          fontSize: 12,
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {uploadingSceneId === sc.id ? 'Uploading...' : 'Upload .MP4 / .PNG'}
+                        <input
+                          type="file"
+                          accept=".mp4,.mov,.webm,.png,.jpg,.jpeg,.webp"
+                          style={{display: 'none'}}
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) handleSceneUpload(sc.id, f);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                    </div>
+
+                    {(sc.video_src || sc.image_src) && (
+                      <div style={{marginTop: 8, fontSize: 11, color: '#38BDF8'}}>
+                        Attached Asset: {sc.video_src ? `Video (${sc.video_src})` : `Image (${sc.image_src})`}
+                      </div>
+                    )}
+                  </div>
+                ))}
+
+                <button
+                  onClick={addScene}
+                  style={{alignSelf: 'flex-start', background: '#1E283B', color: '#D49E35', border: '1px dashed #D49E35', padding: '9px 18px', borderRadius: 6, cursor: 'pointer', fontWeight: 700, fontSize: 13}}
+                >
+                  + Add Scene ({currentScript.scenes.length} total)
+                </button>
+              </div>
+            ) : (
+              <p style={{color: '#9BA3B4'}}>Select or create an episode to edit its bilingual script.</p>
+            )}
+          </div>
+
+          {/* Output Previews */}
+          <div style={{background: '#131822', border: '1px solid #1E2738', borderRadius: 10, padding: 20}}>
+            <h3 style={{margin: '0 0 14px', fontSize: 16, color: '#D49E35'}}>Rendered Outputs & Downloads</h3>
+            {mp4Files.length === 0 && pngFiles.length === 0 ? (
+              <p style={{color: '#9BA3B4', margin: 0}}>No rendered videos or covers yet for this episode.</p>
+            ) : (
+              <div style={{display: 'flex', flexDirection: 'column', gap: 18}}>
+                <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16}}>
+                  {mp4Files.map((f) => (
+                    <div key={f} style={{background: '#0A0D14', border: '1px solid #20293A', borderRadius: 8, padding: 12}}>
+                      <div style={{fontSize: 13, fontWeight: 700, marginBottom: 8}}>{f}</div>
+                      <video controls style={{width: '100%', maxHeight: 280, borderRadius: 6}} src={`/outputs/${activeEpId}/${f}`} />
+                      <a href={`/outputs/${activeEpId}/${f}`} download style={{display: 'inline-block', marginTop: 8, color: '#D49E35', fontSize: 12}}>Download MP4</a>
+                    </div>
+                  ))}
+                </div>
+                <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14}}>
+                  {pngFiles.map((f) => (
+                    <div key={f} style={{background: '#0A0D14', border: '1px solid #20293A', borderRadius: 8, padding: 10}}>
+                      <div style={{fontSize: 12, fontWeight: 700, marginBottom: 6}}>{f}</div>
+                      <img src={`/outputs/${activeEpId}/${f}`} alt={f} style={{width: '100%', borderRadius: 6}} />
+                      <a href={`/outputs/${activeEpId}/${f}`} download style={{display: 'inline-block', marginTop: 6, color: '#D49E35', fontSize: 12}}>Download Cover PNG</a>
+                    </div>
+                  ))}
+                </div>
+                {srtFiles.length > 0 && (
+                  <div style={{display: 'flex', gap: 12, flexWrap: 'wrap'}}>
+                    {srtFiles.map((f) => (
+                      <a key={f} href={`/outputs/${activeEpId}/${f}`} download style={{background: '#0A0D14', border: '1px solid #D49E35', color: '#D49E35', padding: '6px 12px', borderRadius: 6, fontSize: 13, textDecoration: 'none'}}>
+                        Download {f}
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+};

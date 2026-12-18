@@ -1,0 +1,35 @@
+{
+  "theme_id": "comic_meme",
+  "name": "Expressive Cartoon Meme (Ref 3 & 4)",
+  "description": "High-energy 2D cartoon meme sketch with big-eyed reactions, jump-cut punch-ins, squash-and-stretch bounce, mood background shifts, and pop captions.",
+  "style": "expressive_cartoon_meme",
+  "visual_concept": "Exaggerated 2D Cartoon Reactions & Fast Jump-Cuts",
+  "palette": {
+    "background": "#FAFAFA",
+    "chaos_bg": "#FAD2CE",
+    "ink": "#111111",
+    "accent_red": "#DC2626",
+    "accent_yellow": "#FACC15",
+    "main_text": "#111111",
+    "muted_text": "#52525B"
+  },
+  "fonts": {
+    "th": "IBM Plex Sans Thai",
+    "en": "Plus Jakarta Sans",
+    "caption": "Courier Prime"
+  },
+  "motion": {
+    "fps": 30,
+    "animation_style": "snappy_squash_jumpcut",
+    "camera_movements": ["zoom_slow_in", "pan_right_tilt", "zoom_out_reveal"]
+  },
+  "tts": {
+    "th": {"voice": "th-TH-NiwatNeural", "rate": "+8%", "pitch": "+4Hz"},
+    "en": {"voice": "en-US-BrianNeural", "rate": "+8%", "pitch": "+3Hz"}
+  },
+  "default_bgm": "investigation_loop",
+  "supports_ai_video": false,
+  "prompt_prefix": "Expressive 2D cartoon meme character illustration, thick black ink outlines, huge comedic eyes, exaggerated facial expression, clean flat background, no text,",
+  "detailed_style_prompt": "High-energy 2D internet cartoon meme illustration with exaggerated animated-short charm. Thick crisp black ink outlines (#111111), squash-and-stretch comedic posture, huge expressive cartoon eyes and over-the-top facial reaction, vibrant flat cel-shading on an uncluttered clean light or pastel-pink chaos background (#FAFAFA / #FAD2CE) with bold red (#DC2626) and yellow (#FACC15) accents. No speech bubbles or embedded text.",
+  "continuity_rule": "Keep the EXACT same cartoon character design, face shape, eye style, thick ink outline weight, and flat cel-shading style as the most recently generated scene/image above (คุมดีไซน์คาแรกเตอร์ ทรงหน้า เส้นขอบหนา และโทนสีการ์ตูนมีมให้เหมือนอันที่เจนล่าสุดทุกประการ)."
+}

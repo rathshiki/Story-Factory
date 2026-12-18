@@ -1,0 +1,25 @@
+# Secrets & local environment
+.env
+
+# Dependencies & build artifacts (install per OS: Windows vs macOS)
+node_modules/
+studio/build/
+web-ui/dist/
+.remotion/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Large rendered media & episode data (synced via Google Drive K:\My Drive\Story-video-factory)
+output/*
+!output/.gitkeep
+studio/public/renders/*
+!studio/public/renders/.gitkeep
+studio/public/assets/*
+!studio/public/assets/.gitkeep
+
+# OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini

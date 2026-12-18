@@ -1,0 +1,134 @@
+{
+  "kit_name": "Story Video Factory Multi-Theme Registry",
+  "version": "2.0.0",
+  "default_theme": "mystery_25d",
+  "themes": {
+    "mystery_25d": "brand-kit/themes/mystery_25d.json",
+    "kid_doodle": "brand-kit/themes/kid_doodle.json",
+    "stick_figure": "brand-kit/themes/stick_figure.json",
+    "realistic_ai_video": "brand-kit/themes/realistic_ai_video.json",
+    "manga_bw": "brand-kit/themes/manga_bw.json",
+    "motion_explainer": "brand-kit/themes/motion_explainer.json",
+    "comic_meme": "brand-kit/themes/comic_meme.json",
+    "history_map": "brand-kit/themes/history_map.json"
+  },
+  "budget_tiers": {
+    "free_motion": {
+      "id": "free_motion",
+      "name_th": "ประหยัดสุด (Motion SVG + Drop-In ฟรี)",
+      "name_en": "Free Motion (SVG + Drop-In)",
+      "estimated_thb": "0 - 0.20 บาท/คลิป",
+      "description_th": "ใช้ Motion Graphics, ตัวละคร SVG, Word-Pop Subtitles และ Micro-Beats ในตัว 100% + ซิงค์ไฟล์ที่วางเอง (ไม่เรียก API ภาพ/วิดีโอ)",
+      "visual_mode": "hybrid",
+      "ai_images": false,
+      "ai_video_scenes": "none"
+    },
+    "smart_ai_images": {
+      "id": "smart_ai_images",
+      "name_th": "ภาพ AI คมชัด + Motion ซ้อน (งบประหยัด)",
+      "name_en": "Smart AI Images + Motion",
+      "estimated_thb": "~1 - 10 บาท/คลิป (FLUX ~1.5฿ / Imagen ~8฿)",
+      "description_th": "เจนภาพนิ่ง AI ตามสไตล์ของธีมที่เลือกทุกฉาก แล้วให้ Remotion ใส่แอนิเมชันซูม/เส้นประ/Word-Pop/Jump-Cut ซ้อนให้ดูมีชีวิต",
+      "visual_mode": "auto",
+      "ai_images": true,
+      "ai_video_scenes": "none"
+    },
+    "hybrid_ai_video": {
+      "id": "hybrid_ai_video",
+      "name_th": "Hybrid: วิดีโอ AI เฉพาะฉากเปิด+ไคลแมกซ์",
+      "name_en": "Hybrid AI Video (Hook + Climax)",
+      "estimated_thb": "~18 - 25 บาท/คลิป (fal Kling 2 ฉาก + FLUX)",
+      "description_th": "ใกล้เคียงตัวอย่าง 3D/สมจริงที่สุดในงบคุ้มค่า: เจนวิดีโอ AI เฉพาะฉากที่ 1 (Hook) และฉากไคลแมกซ์ ส่วนฉากอธิบายใช้ Motion/ภาพนิ่ง",
+      "visual_mode": "auto",
+      "ai_images": true,
+      "ai_video_scenes": "hook_climax"
+    },
+    "full_ai_cinema": {
+      "id": "full_ai_cinema",
+      "name_th": "จัดเต็ม: วิดีโอ AI สมจริงทุกฉาก",
+      "name_en": "Full AI Cinema (All Scenes)",
+      "estimated_thb": "~67 บาท/คลิป (Kling) หรือ ~500+ บาท (Veo 2)",
+      "description_th": "เจนคลิปวิดีโอ AI เคลื่อนไหวเต็มจอครบทุกฉาก (แนะนำตั้ง AI_VISUAL_PROVIDER=fal เพื่อคุมงบ ~67฿ แทน Veo 2 ~500฿+)",
+      "visual_mode": "auto",
+      "ai_images": false,
+      "ai_video_scenes": "all"
+    },
+    "comfyui_pinokio": {
+      "id": "comfyui_pinokio",
+      "name_th": "Pinokio > ComfyUI อัตโนมัติ (ฟรี 0฿ • การ์ดจอเครื่อง)",
+      "name_en": "Pinokio > ComfyUI Local Automation (Free)",
+      "estimated_thb": "0 บาท/คลิป (รันบนเครื่องผ่าน Pinokio > ComfyUI)",
+      "description_th": "เชื่อมต่อ Pinokio > ComfyUI (http://127.0.0.1:8188) เจนภาพหรือคลิปวิดีโอ AI ทุกฉากอัตโนมัติบนการ์ดจอเครื่อง ไม่เสียค่า API รายคลิป",
+      "visual_mode": "auto",
+      "ai_images": true,
+      "ai_video_scenes": "all"
+    }
+  },
+  "style": "dark_mystery_documentary",
+  "visual_concept": "2.5D Investigator Board & Layered Parallax",
+  "palette": {
+    "background": "#0A0D14",
+    "board": "#131822",
+    "board_accent": "#1B2332",
+    "vintage_paper": "#C8BFA7",
+    "vintage_paper_dark": "#9E947C",
+    "red_string": "#C92A2A",
+    "amber_glow": "#D49E35",
+    "main_text": "#FFFFFF",
+    "muted_text": "#9BA3B4",
+    "shadow": "rgba(0, 0, 0, 0.78)"
+  },
+  "fonts": {
+    "th": "IBM Plex Sans Thai",
+    "en": "Plus Jakarta Sans",
+    "evidence": "Courier Prime"
+  },
+  "layouts": {
+    "landscape": {
+      "composition_id": "StoryVideo-16x9",
+      "cover_composition_id": "Cover-16x9",
+      "width": 1920,
+      "height": 1080,
+      "fps": 30
+    },
+    "vertical": {
+      "composition_id": "StoryVideo-9x16",
+      "cover_composition_id": "Cover-9x16",
+      "width": 1080,
+      "height": 1920,
+      "fps": 30
+    }
+  },
+  "tts": {
+    "th": {
+      "voice": "th-TH-NiwatNeural",
+      "rate": "-6%",
+      "pitch": "-2Hz"
+    },
+    "en": {
+      "voice": "en-US-BrianNeural",
+      "rate": "-6%",
+      "pitch": "-2Hz"
+    }
+  },
+  "camera_movements": [
+    "zoom_slow_in",
+    "pan_right_tilt",
+    "zoom_out_reveal"
+  ],
+  "audio_library": {
+    "bgm": {
+      "investigation_loop": "assets/audio/bgm/investigation_loop.wav",
+      "dramatic_climax": "assets/audio/bgm/dramatic_climax.wav",
+      "creepy_ambient": "assets/audio/bgm/creepy_ambient.wav"
+    },
+    "sfx": {
+      "paper_rustle": "assets/audio/sfx/paper_rustle.wav",
+      "pin_drop": "assets/audio/sfx/pin_drop.wav",
+      "impact_sub": "assets/audio/sfx/impact_sub.wav",
+      "camera_flash": "assets/audio/sfx/camera_flash.wav",
+      "clock_tick": "assets/audio/sfx/clock_tick.wav",
+      "whoosh_dark": "assets/audio/sfx/whoosh_dark.wav"
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "theme_id": "history_map",
+  "name": "Historical Strategy Map (Chronicle)",
+  "description": "Vintage parchment & muted-blue cartography animation with year HUD card, mini-map inset, animated troop movement arrows, siege markers, and chronicle captions.",
+  "style": "historical_map_chronicle",
+  "visual_concept": "Animated Vintage Map, Troop Arrows & Year Chronicle HUD",
+  "palette": {
+    "background": "#DFD3B6",
+    "land": "#D6C8A6",
+    "water": "#9BB3BF",
+    "card": "#F4EFE2",
+    "ink": "#2F261D",
+    "crimson": "#C93B2B",
+    "navy": "#2563EB",
+    "amber": "#D97706",
+    "muted_text": "#6B5E4E"
+  },
+  "fonts": {
+    "th": "IBM Plex Sans Thai",
+    "en": "Plus Jakarta Sans",
+    "label": "Courier Prime"
+  },
+  "motion": {
+    "fps": 30,
+    "animation_style": "cartography_pan_arrows",
+    "camera_movements": ["zoom_slow_in", "pan_right_tilt", "zoom_out_reveal"]
+  },
+  "tts": {
+    "th": {"voice": "th-TH-NiwatNeural", "rate": "+2%", "pitch": "-1Hz"},
+    "en": {"voice": "en-US-BrianNeural", "rate": "+2%", "pitch": "-1Hz"}
+  },
+  "default_bgm": "dramatic_climax",
+  "supports_ai_video": false,
+  "prompt_prefix": "Vintage hand-drawn historical parchment map illustration, muted sepia and pale teal rivers, crisp cartography ink lines, no text,",
+  "detailed_style_prompt": "Vintage hand-drawn historical strategy atlas & parchment chronicle illustration. Warm aged parchment landmasses (#DFD3B6, #D6C8A6), muted slate-teal seas and winding rivers (#9BB3BF), crisp dark sepia cartography ink borders and mountain hatching (#2F261D), miniature illustrated forts/armies/ships with subtle crimson (#C93B2B) and navy (#2563EB) strategic markers. Clean top-down or slight oblique map view, zero modern UI text or watermarks.",
+  "continuity_rule": "Keep the EXACT same parchment texture, muted sepia-and-teal palette, cartography ink line weight, and miniature map icon scale as the most recently generated map/scene above (คุมโทนสีกระดาษโบราณ ลายเส้นแผนที่ และสัดส่วนไอคอนให้เหมือนอันที่เจนล่าสุดทุกประการ)."
+}

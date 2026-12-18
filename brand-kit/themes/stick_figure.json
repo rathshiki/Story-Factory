@@ -1,0 +1,37 @@
+{
+  "theme_id": "stick_figure",
+  "name": "Minimalist Stick Figure Explainer",
+  "description": "Clean high-contrast stickman animation on warm cream background with sharp black ink and 1-2 bold accent colors.",
+  "style": "stick_figure_explainer",
+  "visual_concept": "Modular SVG Stickman & Spring Props",
+  "palette": {
+    "background": "#FAF7F0",
+    "surface": "#FFFFFF",
+    "ink": "#141414",
+    "accent_primary": "#E63946",
+    "accent_secondary": "#2563EB",
+    "highlight": "#F59E0B",
+    "main_text": "#141414",
+    "muted_text": "#57534E"
+  },
+  "fonts": {
+    "th": "IBM Plex Sans Thai",
+    "en": "Plus Jakarta Sans",
+    "label": "Courier Prime"
+  },
+  "motion": {
+    "fps": 30,
+    "animation_style": "crisp_spring_motion",
+    "poses": ["idle", "explain", "think", "shocked", "happy", "run"],
+    "props": ["lightbulb", "money", "question", "chart"]
+  },
+  "tts": {
+    "th": {"voice": "th-TH-NiwatNeural", "rate": "+0%", "pitch": "+0Hz"},
+    "en": {"voice": "en-US-BrianNeural", "rate": "+0%", "pitch": "+0Hz"}
+  },
+  "default_bgm": "investigation_loop",
+  "supports_ai_video": false,
+  "prompt_prefix": "Minimalist clean black ink stick figure illustration on solid warm cream background, bold accent red and blue, flat vector explainer style, no text,",
+  "detailed_style_prompt": "Minimalist 2D clean vector stick-figure explainer illustration on a solid warm cream paper background (#FAF7F0). Crisp uniform-width black ink lines (#141414) with smooth rounded caps, simple expressive white-filled round head and clean stick-man proportions, paired with simple geometric props accented in crimson red (#E63946), cobalt blue (#2563EB), and amber (#F59E0B). Clean uncluttered centered framing, zero gradients or heavy shadows, no embedded text or watermarks.",
+  "continuity_rule": "Keep the EXACT same stick-figure head-to-body ratio, uniform black line thickness, warm cream background, flat vector style, and red/blue accent colors as the most recently generated scene/image above (คุมดีไซน์ตัวก้างปลา สัดส่วน เส้นดำ และพื้นหลังครีมให้เหมือนอันที่เจนล่าสุดทุกประการ)."
+}

@@ -1,0 +1,36 @@
+{
+  "theme_id": "realistic_ai_video",
+  "name": "Realistic AI Cinema / Documentary",
+  "description": "Full-screen AI-generated cinematic video clips with live character motion, subtle film grading, crossfades, and Ken Burns image fallback.",
+  "style": "realistic_cinema_ai",
+  "visual_concept": "Full-Frame AI Motion Video & Documentary Grading",
+  "palette": {
+    "background": "#080A0F",
+    "surface": "#121620",
+    "accent_primary": "#E5A93C",
+    "accent_secondary": "#38BDF8",
+    "red_alert": "#DC2626",
+    "main_text": "#FFFFFF",
+    "muted_text": "#CBD5E1"
+  },
+  "fonts": {
+    "th": "IBM Plex Sans Thai",
+    "en": "Plus Jakarta Sans",
+    "caption": "Courier Prime"
+  },
+  "motion": {
+    "fps": 30,
+    "animation_style": "cinematic_live_video",
+    "crossfade_frames": 10,
+    "fallback_ken_burns": true
+  },
+  "tts": {
+    "th": {"voice": "th-TH-NiwatNeural", "rate": "-4%", "pitch": "-1Hz"},
+    "en": {"voice": "en-US-BrianNeural", "rate": "-4%", "pitch": "-1Hz"}
+  },
+  "default_bgm": "dramatic_climax",
+  "supports_ai_video": true,
+  "prompt_prefix": "Cinematic 4k realistic live-action documentary footage, natural dramatic lighting, 35mm film lens, smooth camera movement, expressive human acting,",
+  "detailed_style_prompt": "Photorealistic 4K cinematic documentary live-action footage shot on a 35mm cinema prime lens with shallow depth of field and realistic textures. Dramatic atmospheric lighting with warm amber key light (#E5A93C) and deep slate shadows (#080A0F, #121620), natural expressive human acting, steady smooth camera motion, subtle theatrical color grading. No subtitles, logos, or watermarks.",
+  "continuity_rule": "Keep the EXACT same actor facial features, wardrobe, age, lighting mood, 35mm lens look, and cinematic color grading as the most recently generated scene/clip above (คุมหน้าตานักแสดง เสื้อผ้า แสง และโทนหนังให้เหมือนอันที่เจนล่าสุดทุกประการ)."
+}
