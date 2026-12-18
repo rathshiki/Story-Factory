@@ -12,6 +12,7 @@ import {
   loadEnvConfig,
   maskSecret,
   normalizeImportedPayload,
+  researchTopicsWithGemini,
   saveEnvConfig,
 } from './scriptGenerator.js';
 import {applyThemePromptsToScript} from './promptFormatter.js';
@@ -274,6 +275,25 @@ app.get('/api/topics', (req, res) => {
   res.json({topics: filtered});
 });
 
+app.post('/api/topics/research', async (req, res) => {
+  try {
+    const {category = 'all', query = '', count = 4} = req.body || {};
+    const cfg = await loadEnvConfig(ROOT_DIR);
+    const themesList = await loadThemesList();
+    const result = await researchTopicsWithGemini({
+      category: String(category || 'all'),
+      query: String(query || '').trim(),
+      count: Number(count) || 4,
+      apiKey: cfg.geminiApiKey,
+      model: cfg.geminiModel,
+      themesList,
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({error: err.message});
+  }
+});
+
 app.get('/api/episodes', async (_req, res) => {
   await fs.mkdir(OUTPUT_DIR, {recursive: true});
   const entries = await fs.readdir(OUTPUT_DIR, {withFileTypes: true});
@@ -348,6 +368,7 @@ app.post('/api/episodes/generate-script', async (req, res) => {
       sceneCount = 7,
       mode = 'prompt',
       episodeId,
+      factCheckContext = '',
     } = req.body || {};
 
     if (!String(topic).trim()) {
@@ -364,6 +385,7 @@ app.post('/api/episodes/generate-script', async (req, res) => {
         themeId,
         sceneCount: cleanSceneCount,
         themeCfg,
+        factCheckContext: String(factCheckContext || '').trim(),
       });
       return res.json({mode: 'prompt', prompt});
     }
@@ -378,6 +400,7 @@ app.post('/api/episodes/generate-script', async (req, res) => {
       model: cfg.geminiModel,
       episodeId: cleanId,
       themesList,
+      factCheckContext: String(factCheckContext || '').trim(),
     });
 
     const epDir = path.join(OUTPUT_DIR, cleanId);

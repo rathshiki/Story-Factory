@@ -5,6 +5,22 @@ import {
   hasFormattedThemePrompt,
 } from '../promptFormatter.js';
 
+interface CredibilitySource {
+  title: string;
+  url?: string;
+}
+
+interface TopicCredibility {
+  score: number;
+  verdict: 'verified_true' | 'mostly_true' | 'mixed_unproven' | 'urban_legend_false';
+  verdict_label_th: string;
+  summary_th: string;
+  verified_facts_th: string[];
+  myths_or_errors_th: string[];
+  storytelling_advice_th: string;
+  sources: CredibilitySource[];
+}
+
 interface TopicIdea {
   id: string;
   category?: string;
@@ -14,6 +30,8 @@ interface TopicIdea {
   title_en: string;
   hook_th: string;
   hook_en: string;
+  is_ai_researched?: boolean;
+  credibility?: TopicCredibility;
 }
 
 const TOPIC_CATEGORIES = [
@@ -136,6 +154,12 @@ export const App: React.FC = () => {
     checked: boolean;
   }>({online: false, checkpoints: [], motionModels: [], hasVideoCombine: false, checked: false});
   const [isCheckingComfy, setIsCheckingComfy] = useState<boolean>(false);
+  const [topicResearchQuery, setTopicResearchQuery] = useState<string>('');
+  const [isResearchingTopics, setIsResearchingTopics] = useState<boolean>(false);
+  const [researchError, setResearchError] = useState<string>('');
+  const [researchInfo, setResearchInfo] = useState<string>('');
+  const [researchedTopics, setResearchedTopics] = useState<TopicIdea[]>([]);
+  const [generatingFromTopicId, setGeneratingFromTopicId] = useState<string>('');
 
   const loadAiConfig = async () => {
     try {
@@ -348,6 +372,118 @@ export const App: React.FC = () => {
     const data = await res.json();
     setTopics(data.topics || []);
     setShowTopics(true);
+  };
+
+  const formatFactCheckContext = (t: TopicIdea): string => {
+    if (!t.credibility) return '';
+    const c = t.credibility;
+    const parts = [
+      `Credibility Score: ${c.score}/100 (${c.verdict_label_th})`,
+      c.summary_th ? `Summary: ${c.summary_th}` : '',
+      c.verified_facts_th?.length ? `Verified Facts: ${c.verified_facts_th.join(' | ')}` : '',
+      c.myths_or_errors_th?.length ? `Myths/Inaccuracies to Correct or Clarify: ${c.myths_or_errors_th.join(' | ')}` : '',
+      c.storytelling_advice_th ? `Narrative Advice: ${c.storytelling_advice_th}` : '',
+    ];
+    return parts.filter(Boolean).join('\n');
+  };
+
+  const handleResearchTopicsWithGemini = async () => {
+    setResearchError('');
+    setResearchInfo('');
+    if (!hasGeminiKey) {
+      setShowApiSettings(true);
+      setResearchError('กรุณาใส่และบันทึก GEMINI_API_KEY ในเมนู API Keys ด้านบนก่อนครับ');
+      return;
+    }
+    setIsResearchingTopics(true);
+    try {
+      const res = await fetch('/api/topics/research', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          category: selectedTopicCategory,
+          query: topicResearchQuery.trim(),
+          count: 4,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setResearchError(data.error || 'Gemini topic research failed');
+        return;
+      }
+      setResearchedTopics(data.topics || []);
+      setResearchInfo(
+        data.grounded
+          ? `ค้นคว้าด้วย Google Search Grounding (${data.model}) สำเร็จ — พบ ${data.topics?.length || 0} เรื่องพร้อมผลตรวจความน่าเชื่อถือ`
+          : `วิเคราะห์ด้วย ${data.model} สำเร็จ — พบ ${data.topics?.length || 0} เรื่องพร้อมผลตรวจความน่าเชื่อถือ`,
+      );
+      setStatusMsg(`Gemini researched ${data.topics?.length || 0} fact-checked story topics.`);
+    } catch (err) {
+      setResearchError((err as Error).message);
+    } finally {
+      setIsResearchingTopics(false);
+    }
+  };
+
+  const handleUseResearchedTopic = async (t: TopicIdea, mode: 'api' | 'prompt') => {
+    const themeToUse =
+      autoApplyTopicTheme && t.recommended_theme ? t.recommended_theme : selectedThemeId;
+    const topicTitle = `${t.title_th} (${t.title_en})`;
+    const factCheckContext = formatFactCheckContext(t);
+
+    if (mode === 'prompt') {
+      setCustomTopic(topicTitle);
+      setSelectedThemeId(themeToUse);
+      setCreationMode('prompt');
+      const res = await fetch('/api/episodes/generate-script', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          topic: topicTitle,
+          themeId: themeToUse,
+          sceneCount,
+          mode: 'prompt',
+          factCheckContext,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.prompt) {
+        setGeneratedPrompt(data.prompt);
+        setShowTopics(false);
+        setStatusMsg(`Built fact-checked Copy Prompt for "${t.title_th}" (${themeToUse})`);
+      } else {
+        setResearchError(data.error || 'Failed to build prompt');
+      }
+      return;
+    }
+
+    setGeneratingFromTopicId(t.id);
+    setResearchError('');
+    try {
+      const res = await fetch('/api/episodes/generate-script', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          topic: topicTitle,
+          themeId: themeToUse,
+          sceneCount,
+          mode: 'api',
+          factCheckContext,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setResearchError(data.error || 'Gemini script generation failed');
+        return;
+      }
+      await loadEpisodes();
+      setActiveEpId(data.id);
+      setSelectedThemeId(themeToUse);
+      setShowTopics(false);
+      setStatusMsg(`AI wrote fact-checked script ${data.id} (${data.th?.scenes?.length || 0} scenes • ${themeToUse})`);
+    } finally {
+      setGeneratingFromTopicId('');
+    }
   };
 
   const handleCreateEpisode = async (
@@ -938,6 +1074,187 @@ export const App: React.FC = () => {
                 {cat.label}
               </button>
             ))}
+          </div>
+
+          <div style={{background: '#0B111C', border: '1px solid #38BDF8', borderRadius: 8, padding: 14, marginBottom: 16}}>
+            <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8}}>
+              <div>
+                <div style={{fontSize: 14, fontWeight: 700, color: '#38BDF8'}}>
+                  Gemini AI Topic Discovery & Fact-Checker (ค้นหาเรื่อง + วิจัยความน่าเชื่อถือ ถูก/ผิด)
+                </div>
+                <div style={{fontSize: 11, color: '#9BA3B4', marginTop: 2}}>
+                  ให้ Gemini ค้นหาเรื่องใหม่ในหมวดที่เลือก หรือพิมพ์หัวข้อ/ข่าวลือเพื่อเช็กว่าจริงเท็จแค่ไหน ก่อนนำไปเขียนบท
+                </div>
+              </div>
+              {researchInfo && <span style={{fontSize: 11, color: '#4ADE80', fontWeight: 600}}>{researchInfo}</span>}
+            </div>
+
+            <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
+              <input
+                value={topicResearchQuery}
+                onChange={(e) => setTopicResearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleResearchTopicsWithGemini();
+                }}
+                placeholder="พิมพ์เรื่อง/ข่าวลือที่อยากเช็ก หรือเว้นว่างให้ Gemini ค้นหาเรื่องเด็ดในหมวดนี้..."
+                style={{flex: '1 1 340px', padding: '9px 12px', background: '#07090E', color: '#FFF', border: '1px solid #2A354A', borderRadius: 6, fontSize: 13}}
+              />
+              <button
+                type="button"
+                onClick={handleResearchTopicsWithGemini}
+                disabled={isResearchingTopics}
+                style={{
+                  background: isResearchingTopics ? '#1E293B' : '#38BDF8',
+                  color: isResearchingTopics ? '#94A3B4' : '#0A0D14',
+                  border: 'none',
+                  borderRadius: 6,
+                  padding: '9px 18px',
+                  fontWeight: 800,
+                  fontSize: 13,
+                  cursor: isResearchingTopics ? 'wait' : 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {isResearchingTopics ? 'Gemini กำลังค้นหาและวิจัย...' : 'Gemini ค้นหาเรื่อง & ตรวจถูก/ผิด'}
+              </button>
+            </div>
+
+            {researchError && (
+              <div style={{marginTop: 10, padding: 8, background: 'rgba(201, 42, 42, 0.2)', border: '1px solid #C92A2A', borderRadius: 6, fontSize: 12, color: '#FCA5A5'}}>
+                {researchError}
+              </div>
+            )}
+
+            {researchedTopics.length > 0 && (
+              <div style={{marginTop: 14, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 12}}>
+                {researchedTopics.map((t) => {
+                  const cred = t.credibility;
+                  const verdictColor =
+                    cred?.verdict === 'verified_true'
+                      ? '#22C55E'
+                      : cred?.verdict === 'mostly_true'
+                        ? '#38BDF8'
+                        : cred?.verdict === 'mixed_unproven'
+                          ? '#F59E0B'
+                          : '#EF4444';
+                  const verdictBg =
+                    cred?.verdict === 'verified_true'
+                      ? 'rgba(34,197,94,0.14)'
+                      : cred?.verdict === 'mostly_true'
+                        ? 'rgba(56,189,248,0.14)'
+                        : cred?.verdict === 'mixed_unproven'
+                          ? 'rgba(245,158,11,0.14)'
+                          : 'rgba(239,68,68,0.14)';
+
+                  return (
+                    <div
+                      key={t.id}
+                      style={{
+                        background: '#0E1420',
+                        border: `1px solid ${verdictColor}`,
+                        borderRadius: 8,
+                        padding: 14,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'space-between',
+                        gap: 10,
+                      }}
+                    >
+                      <div>
+                        <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 8}}>
+                          <span style={{fontSize: 11, background: verdictBg, color: verdictColor, border: `1px solid ${verdictColor}`, padding: '3px 9px', borderRadius: 99, fontWeight: 800}}>
+                            ความน่าเชื่อถือ {cred?.score ?? 0}% • {cred?.verdict_label_th || 'ไม่ระบุ'}
+                          </span>
+                          {t.recommended_theme && (
+                            <span style={{fontSize: 11, color: '#D49E35', fontWeight: 600}}>
+                              ธีมแนะนำ: {t.recommended_theme}
+                            </span>
+                          )}
+                        </div>
+
+                        <div style={{fontWeight: 700, fontSize: 15, marginBottom: 3}}>{t.title_th}</div>
+                        <div style={{fontSize: 12, color: '#9BA3B4', marginBottom: 6}}>{t.title_en}</div>
+                        <p style={{fontSize: 12, color: '#E2E8F0', margin: '0 0 10px', lineHeight: 1.45}}>
+                          Hook: {t.hook_th}
+                        </p>
+
+                        {cred && (
+                          <div style={{background: '#070A11', border: '1px solid #1E293B', borderRadius: 6, padding: 10, fontSize: 11.5, display: 'flex', flexDirection: 'column', gap: 6}}>
+                            <div style={{color: '#CBD5E1', lineHeight: 1.45}}>
+                              <strong style={{color: '#FFF'}}>สรุปวิจัย:</strong> {cred.summary_th}
+                            </div>
+                            {cred.verified_facts_th?.length > 0 && (
+                              <div style={{color: '#86EFAC'}}>
+                                <strong>✓ ส่วนที่จริง/มีหลักฐาน:</strong> {cred.verified_facts_th.join(' • ')}
+                              </div>
+                            )}
+                            {cred.myths_or_errors_th?.length > 0 && (
+                              <div style={{color: '#FCA5A5'}}>
+                                <strong>⚠ ส่วนที่ผิด/เกินจริง/ยังไม่ชัด:</strong> {cred.myths_or_errors_th.join(' • ')}
+                              </div>
+                            )}
+                            {cred.storytelling_advice_th && (
+                              <div style={{color: '#FDE68A'}}>
+                                <strong>แนวทางเล่าบท:</strong> {cred.storytelling_advice_th}
+                              </div>
+                            )}
+                            {cred.sources?.length > 0 && (
+                              <div style={{color: '#94A3B4', display: 'flex', gap: 8, flexWrap: 'wrap'}}>
+                                <strong>อ้างอิง:</strong>
+                                {cred.sources.map((src, i) =>
+                                  src.url ? (
+                                    <a
+                                      key={i}
+                                      href={src.url}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      style={{color: '#38BDF8', textDecoration: 'underline'}}
+                                    >
+                                      {src.title}
+                                    </a>
+                                  ) : (
+                                    <span key={i}>{src.title}</span>
+                                  ),
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
+                        <button
+                          type="button"
+                          onClick={() => handleUseResearchedTopic(t, 'api')}
+                          disabled={generatingFromTopicId === t.id}
+                          style={{background: '#22C55E', color: '#0A0D14', border: 'none', padding: '7px 12px', borderRadius: 5, cursor: 'pointer', fontSize: 12, fontWeight: 800}}
+                        >
+                          {generatingFromTopicId === t.id ? 'กำลังเขียนสคริปต์...' : 'เขียนสคริปต์ด้วย Gemini (อิงผลวิจัย)'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleUseResearchedTopic(t, 'prompt')}
+                          style={{background: '#1E283B', color: '#38BDF8', border: '1px solid #38BDF8', padding: '7px 11px', borderRadius: 5, cursor: 'pointer', fontSize: 12, fontWeight: 600}}
+                        >
+                          สร้าง Prompt ฟรี (Copy)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCreateEpisode(t.title_th, t.title_en, undefined, t.recommended_theme)}
+                          style={{background: 'transparent', color: '#C8BFA7', border: '1px solid #334155', padding: '7px 10px', borderRadius: 5, cursor: 'pointer', fontSize: 12}}
+                        >
+                          Template เร็ว
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div style={{fontSize: 12, color: '#9BA3B4', marginBottom: 8, fontWeight: 700}}>
+            Starter Topic Library ({topics.length} topics)
           </div>
 
           <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12}}>

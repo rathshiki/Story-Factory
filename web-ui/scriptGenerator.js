@@ -87,16 +87,25 @@ export async function saveEnvConfig(rootDir, updates) {
   return loadEnvConfig(rootDir);
 }
 
-export function buildScriptPrompt({topic, themeId = 'mystery_25d', sceneCount = 7, themeCfg = null}) {
+export function buildScriptPrompt({
+  topic,
+  themeId = 'mystery_25d',
+  sceneCount = 7,
+  themeCfg = null,
+  factCheckContext = '',
+}) {
   const themeName = themeCfg?.name || themeId;
   const styleDesc = themeCfg?.detailed_style_prompt || themeCfg?.description || themeId;
+  const factBlock = factCheckContext
+    ? `\nFact-Check & Credibility Research Notes (MUST RESPECT — highlight verified facts accurately and explicitly clarify myths/uncertainties instead of repeating false claims as fact):\n${factCheckContext}\n`
+    : '';
   return `You are a professional bilingual (Thai & English) documentary & storytelling scriptwriter for a ${themeName} (${themeId}) video channel.
 
 Topic: "${topic}"
 Target Visual Theme: "${themeName}" (${themeId})
 Target Visual Style Rules: ${styleDesc}
 Number of Scenes: ${sceneCount} (total spoken duration ~45-60 seconds, ~12-18 Thai/English words per scene)
-
+${factBlock}
 Story Structure Requirements:
 - Scene 1: Strong 3-second opening hook that grabs attention immediately.
 - Scenes 2-${Math.max(3, sceneCount - 2)}: Escalating clues, facts, or tension.
@@ -294,13 +303,22 @@ export function normalizeImportedPayload(rawInput, {episodeId, themeId = 'myster
   return {th, en};
 }
 
-export async function generateScriptWithGemini({topic, themeId, sceneCount, apiKey, model, episodeId, themesList = []}) {
+export async function generateScriptWithGemini({
+  topic,
+  themeId,
+  sceneCount,
+  apiKey,
+  model,
+  episodeId,
+  themesList = [],
+  factCheckContext = '',
+}) {
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY is not configured in .env.');
   }
 
   const themeCfg = themesList.find((t) => t.theme_id === themeId) || null;
-  const prompt = buildScriptPrompt({topic, themeId, sceneCount, themeCfg});
+  const prompt = buildScriptPrompt({topic, themeId, sceneCount, themeCfg, factCheckContext});
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
   const resp = await fetch(url, {
@@ -327,4 +345,223 @@ export async function generateScriptWithGemini({topic, themeId, sceneCount, apiK
   }
 
   return normalizeImportedPayload(textOut, {episodeId, themeId, fallbackTitle: topic, themesList});
+}
+
+function normalizeCredibilityVerdict(rawVerdict, score) {
+  const v = String(rawVerdict || '').toLowerCase();
+  if (['verified_true', 'mostly_true', 'mixed_unproven', 'urban_legend_false'].includes(v)) {
+    return v;
+  }
+  if (score >= 80) return 'verified_true';
+  if (score >= 60) return 'mostly_true';
+  if (score >= 35) return 'mixed_unproven';
+  return 'urban_legend_false';
+}
+
+export async function researchTopicsWithGemini({
+  category = 'all',
+  query = '',
+  count = 4,
+  apiKey,
+  model = 'gemini-2.5-flash',
+  themesList = [],
+}) {
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY is not configured in .env. Please save your Gemini API key first.');
+  }
+
+  const validThemes = new Set(
+    (themesList || []).map((t) => t.theme_id).filter(Boolean),
+  );
+  const themeChoices = validThemes.size > 0
+    ? [...validThemes].join(' | ')
+    : 'mystery_25d | history_map | motion_explainer | stick_figure | comic_meme | manga_bw | kid_doodle | realistic_ai_video';
+
+  const cleanCount = Math.max(2, Math.min(6, Number(count) || 4));
+  const categoryMap = {
+    all: 'All engaging genres (mysteries, history, science/tech facts, psychology/finance, viral myths)',
+    mystery: 'Unsolved Mysteries, Historical Enigmas & Strange True Cases',
+    history: 'Dramatic World & Asian History, Battles & Turning Points',
+    knowledge: 'Science, Tech, Everyday Physics & Mind-Blowing Facts',
+    finance_life: 'Psychology Biases, Behavioral Economics & Money Traps',
+    comedy_meme: 'Weird True Stories, Language Oddities & Funny Historical Blunders',
+  };
+  const categoryDesc = categoryMap[category] || categoryMap.all;
+
+  const focusDirective = String(query || '').trim()
+    ? `User's Research Query / Claim to Investigate: "${String(query).trim()}"\nFind ${cleanCount} strong video topic angles or closely related cases around this query, AND rigorously fact-check whether the claim/story is factually accurate, exaggerated, partially true, or a myth/hoax.`
+    : `Discover ${cleanCount} fresh, high-retention 45-60s documentary/storytelling video topics in category: ${categoryDesc}. Mix compelling verified true stories with intriguing mysteries or popular claims, and rigorously fact-check each one so the creator knows exactly what is true vs false.`;
+
+  const prompt = `You are a veteran investigative documentary researcher and fact-checker (Thai & English).
+
+${focusDirective}
+
+Available visual themes to recommend from: ${themeChoices}
+
+For EVERY topic you return, carefully evaluate factual reliability:
+1. Give an honest credibility score from 0 to 100 (90-100 = well-documented fact; 65-89 = mostly true with minor exaggeration/missing context; 35-64 = unsolved mystery or mixed/disputed evidence; 0-34 = urban legend, hoax, or debunked false claim).
+2. Classify verdict strictly as one of: "verified_true", "mostly_true", "mixed_unproven", "urban_legend_false".
+3. Clearly list what parts are VERIFIED TRUE vs what parts are FALSE, EXAGGERATED, OR UNPROVEN, plus storytelling guidance so the creator does not spread misinformation.
+
+Return ONLY valid JSON matching this exact schema (no markdown commentary outside JSON):
+{
+  "topics": [
+    {
+      "id": "kebab-case-slug",
+      "category": "mystery | history | knowledge | finance_life | comedy_meme",
+      "category_label_th": "หมวดหมู่ภาษาไทยสั้นๆ",
+      "recommended_theme": "one of the valid theme IDs",
+      "title_th": "ชื่อเรื่องภาษาไทยน่าคลิกแต่ซื่อสัตย์ต่อข้อเท็จจริง",
+      "title_en": "Compelling accurate English title",
+      "hook_th": "ประโยคเปิด Hook ภาษาไทย 1-2 ประโยค",
+      "hook_en": "Opening hook in English (1-2 sentences)",
+      "credibility": {
+        "score": 85,
+        "verdict": "mostly_true",
+        "verdict_label_th": "ส่วนใหญ่จริง (มีจุดเติมแต่ง)",
+        "summary_th": "สรุปผลวิจัยความน่าเชื่อถือภาษาไทย 2-3 ประโยค ระบุชัดว่าเรื่องนี้ถูกหรือผิดตรงไหน",
+        "verified_facts_th": ["ข้อเท็จจริงที่มีหลักฐานยืนยัน 1", "ข้อเท็จจริงที่มีหลักฐานยืนยัน 2"],
+        "myths_or_errors_th": ["จุดที่มักเข้าใจผิดหรือแต่งเกินจริง (ถ้ามี)"],
+        "storytelling_advice_th": "คำแนะนำวิธีเล่าบทให้สนุกและถูกต้องตามข้อเท็จจริง",
+        "sources": [
+          {"title": "Source name or archive", "url": "https://..."}
+        ]
+      }
+    }
+  ]
+}`;
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+  let data = null;
+  let grounded = false;
+
+  // Attempt 1: Live Google Search Grounding (no responseMimeType since search tool + JSON mime can clash on some endpoints)
+  try {
+    const groundedResp = await fetch(url, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        contents: [{parts: [{text: prompt}]}],
+        tools: [{google_search: {}}],
+        generationConfig: {temperature: 0.4},
+      }),
+    });
+    if (groundedResp.ok) {
+      data = await groundedResp.json();
+      grounded = Boolean(data?.candidates?.[0]?.groundingMetadata?.webSearchQueries?.length || data?.candidates?.[0]?.groundingMetadata?.groundingChunks?.length);
+    }
+  } catch {
+    // Fall back below
+  }
+
+  // Attempt 2: Standard JSON generation fallback if Search Grounding unavailable
+  if (!data) {
+    const fallbackResp = await fetch(url, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        contents: [{parts: [{text: prompt}]}],
+        generationConfig: {
+          temperature: 0.5,
+          responseMimeType: 'application/json',
+        },
+      }),
+    });
+    if (!fallbackResp.ok) {
+      const errText = await fallbackResp.text();
+      throw new Error(`Gemini API error (${fallbackResp.status}): ${errText}`);
+    }
+    data = await fallbackResp.json();
+    grounded = false;
+  }
+
+  const candidate = data?.candidates?.[0];
+  const parts = candidate?.content?.parts || [];
+  const rawText = parts.map((p) => p.text || '').join('\n').trim();
+  if (!rawText) {
+    throw new Error('Gemini API returned an empty research response.');
+  }
+
+  // Parse JSON array or { topics: [...] }
+  let parsed;
+  const cleaned = stripCodeFences(rawText);
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch (err) {
+    const arrStart = rawText.indexOf('[');
+    const arrEnd = rawText.lastIndexOf(']');
+    if (arrStart !== -1 && arrEnd > arrStart) {
+      parsed = JSON.parse(rawText.slice(arrStart, arrEnd + 1));
+    } else {
+      throw new Error(`Failed to parse Gemini research JSON: ${err.message}`);
+    }
+  }
+
+  const rawList = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.topics) ? parsed.topics : [];
+  if (rawList.length === 0) {
+    throw new Error('Gemini returned 0 topics. Try a broader keyword or genre.');
+  }
+
+  const groundingSources = (candidate?.groundingMetadata?.groundingChunks || [])
+    .map((ch) => ch?.web)
+    .filter((w) => w && w.uri)
+    .map((w) => ({title: String(w.title || w.uri), url: String(w.uri)}));
+
+  const topics = rawList.map((item, idx) => {
+    const rawCred = item?.credibility || {};
+    const score = Math.max(0, Math.min(100, Math.round(Number(rawCred.score ?? 50))));
+    const verdict = normalizeCredibilityVerdict(rawCred.verdict, score);
+    const verdictDefaultLabels = {
+      verified_true: 'เรื่องจริงมีหลักฐานยืนยัน',
+      mostly_true: 'ส่วนใหญ่จริง (มีจุดเติมแต่ง)',
+      mixed_unproven: 'กึ่งจริงกึ่งปริศนา / ยังพิสูจน์ไม่ได้',
+      urban_legend_false: 'ตำนานเมือง / ข่าวลือ / ไม่จริง',
+    };
+    const recTheme = validThemes.size === 0 || validThemes.has(item?.recommended_theme)
+      ? item?.recommended_theme || 'mystery_25d'
+      : 'mystery_25d';
+
+    const itemSources = Array.isArray(rawCred.sources)
+      ? rawCred.sources
+          .filter((s) => s && (s.title || s.url))
+          .map((s) => ({
+            title: String(s.title || s.url),
+            url: typeof s.url === 'string' && /^https?:\/\//i.test(s.url) ? s.url : '',
+          }))
+      : [];
+
+    return {
+      id: String(item?.id || `ai_topic_${Date.now()}_${idx + 1}`).replace(/[^a-zA-Z0-9_-]/g, '-'),
+      category: String(item?.category || (category === 'all' ? 'mystery' : category)),
+      category_label_th: String(item?.category_label_th || 'AI ค้นคว้า'),
+      recommended_theme: recTheme,
+      title_th: String(item?.title_th || item?.title_en || `Topic ${idx + 1}`),
+      title_en: String(item?.title_en || item?.title_th || `Topic ${idx + 1}`),
+      hook_th: String(item?.hook_th || ''),
+      hook_en: String(item?.hook_en || ''),
+      is_ai_researched: true,
+      credibility: {
+        score,
+        verdict,
+        verdict_label_th: String(rawCred.verdict_label_th || verdictDefaultLabels[verdict]),
+        summary_th: String(rawCred.summary_th || ''),
+        verified_facts_th: Array.isArray(rawCred.verified_facts_th)
+          ? rawCred.verified_facts_th.map((x) => String(x)).filter(Boolean)
+          : [],
+        myths_or_errors_th: Array.isArray(rawCred.myths_or_errors_th)
+          ? rawCred.myths_or_errors_th.map((x) => String(x)).filter(Boolean)
+          : [],
+        storytelling_advice_th: String(rawCred.storytelling_advice_th || ''),
+        sources: itemSources.length > 0 ? itemSources : groundingSources.slice(0, 3),
+      },
+    };
+  });
+
+  return {
+    topics,
+    grounded,
+    model,
+    groundingSources: groundingSources.slice(0, 6),
+  };
 }
