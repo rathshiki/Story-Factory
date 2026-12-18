@@ -7,6 +7,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {MYSTERY_TOPICS, buildEpisodeFromTemplate} from './topicTemplates.js';
 import {
+  autoDiscoverAndCreateScript,
   buildScriptPrompt,
   generateScriptWithGemini,
   humanizeScriptWithGemini,
@@ -299,6 +300,73 @@ app.post('/api/topics/research', async (req, res) => {
       themesList,
     });
     res.json(result);
+  } catch (err) {
+    res.status(400).json({error: err.message});
+  }
+});
+
+app.post('/api/topics/auto-story', async (req, res) => {
+  try {
+    const {
+      category = 'all',
+      query = '',
+      sceneCount = 7,
+      selectedThemeId = 'mystery_25d',
+      autoSwitchTheme = true,
+      episodeId,
+    } = req.body || {};
+    const cfg = await loadEnvConfig(ROOT_DIR);
+    const themesList = await loadThemesList();
+    const cleanId = (episodeId || `ep_${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, '_');
+    const cleanSceneCount = Math.max(3, Math.min(12, Number(sceneCount) || 7));
+
+    const out = await autoDiscoverAndCreateScript({
+      category: String(category || 'all'),
+      query: String(query || '').trim(),
+      sceneCount: cleanSceneCount,
+      apiKey: cfg.geminiApiKey,
+      model: cfg.geminiModel,
+      episodeId: cleanId,
+      themesList,
+      selectedThemeId: String(selectedThemeId || 'mystery_25d'),
+      autoSwitchTheme: autoSwitchTheme !== false,
+    });
+
+    const {chosenTopic, th, en} = out;
+    if (Array.isArray(chosenTopic.credibility?.sources) && chosenTopic.credibility.sources.length > 0) {
+      th.sources = chosenTopic.credibility.sources;
+      en.sources = chosenTopic.credibility.sources;
+    }
+    if (chosenTopic.credibility) {
+      th.fact_check = chosenTopic.credibility;
+      en.fact_check = chosenTopic.credibility;
+    }
+    if (chosenTopic.seo_keywords?.length || chosenTopic.signal_source) {
+      const trendMeta = {
+        signal_source: chosenTopic.signal_source || '',
+        trend_reason_th: chosenTopic.trend_reason_th || '',
+        seo_keywords: chosenTopic.seo_keywords || [],
+      };
+      th.trend_signals = trendMeta;
+      en.trend_signals = trendMeta;
+    }
+
+    const epDir = path.join(OUTPUT_DIR, cleanId);
+    await fs.mkdir(epDir, {recursive: true});
+    await fs.writeFile(path.join(epDir, 'episode_th.json'), JSON.stringify(th, null, 2), 'utf-8');
+    await fs.writeFile(path.join(epDir, 'episode_en.json'), JSON.stringify(en, null, 2), 'utf-8');
+    triggerAutoGdriveSync('data');
+
+    res.json({
+      id: cleanId,
+      chosenTopic,
+      usedThemeId: out.usedThemeId,
+      liveSignals: out.liveSignals,
+      signalSummary: out.signalSummary,
+      modelUsed: out.modelUsed,
+      th,
+      en,
+    });
   } catch (err) {
     res.status(400).json({error: err.message});
   }

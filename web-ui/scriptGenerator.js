@@ -504,6 +504,7 @@ export async function researchTopicsWithGemini({
   apiKey,
   model = DEFAULT_GEMINI_MODEL,
   themesList = [],
+  includeLiveSignals = true,
 }) {
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY is not configured in .env. Please save your Gemini API key first.');
@@ -527,20 +528,28 @@ export async function researchTopicsWithGemini({
   };
   const categoryDesc = categoryMap[category] || categoryMap.all;
 
-  const focusDirective = String(query || '').trim()
-    ? `User's Research Query / Claim to Investigate: "${String(query).trim()}"\nFind ${cleanCount} strong video topic angles or closely related cases around this query, AND rigorously fact-check whether the claim/story is factually accurate, exaggerated, partially true, or a myth/hoax.`
-    : `Discover ${cleanCount} fresh, high-retention 45-60s documentary/storytelling video topics in category: ${categoryDesc}. Mix compelling verified true stories with intriguing mysteries or popular claims, and rigorously fact-check each one so the creator knows exactly what is true vs false.`;
+  const liveSignals = includeLiveSignals
+    ? await fetchLiveTrendAndNewsSignals({category, query})
+    : {trends: [], news: [], seoSuggestions: [], fetchedAt: null};
+  const liveContextBlock = formatLiveSignalsForPrompt(liveSignals);
 
-  const prompt = `You are a veteran investigative documentary researcher and fact-checker (Thai & English).
+  const focusDirective = String(query || '').trim()
+    ? `User's Research Query / Claim to Investigate: "${String(query).trim()}"\nFind ${cleanCount} strong video topic angles or closely related cases around this query using the live search trends, news headlines, and SEO queries below when relevant, AND rigorously fact-check whether the claim/story is factually accurate, exaggerated, partially true, or a myth/hoax.`
+    : `Discover ${cleanCount} fresh, high-retention 45-60s documentary/storytelling video topics in category: ${categoryDesc}. Prioritize topics connected to today's LIVE Google Trends, current Google News headlines, and YouTube SEO searches provided below so the video catches real search/news interest—mixing verified true stories with intriguing mysteries/viral claims and rigorously fact-checking each one.`;
+
+  const prompt = `You are a veteran investigative documentary researcher, YouTube SEO strategist, and fact-checker (Thai & English).
 
 ${focusDirective}
 
+${liveContextBlock}
+
 Available visual themes to recommend from: ${themeChoices}
 
-For EVERY topic you return, carefully evaluate factual reliability:
+For EVERY topic you return, carefully evaluate factual reliability and SEO/trend angle:
 1. Give an honest credibility score from 0 to 100 (90-100 = well-documented fact; 65-89 = mostly true with minor exaggeration/missing context; 35-64 = unsolved mystery or mixed/disputed evidence; 0-34 = urban legend, hoax, or debunked false claim).
 2. Classify verdict strictly as one of: "verified_true", "mostly_true", "mixed_unproven", "urban_legend_false".
 3. Clearly list what parts are VERIFIED TRUE vs what parts are FALSE, EXAGGERATED, OR UNPROVEN, plus storytelling guidance so the creator does not spread misinformation.
+4. Include "signal_source" (e.g. "Google Trends + News", "Google News", "YouTube SEO", or "Evergreen Research"), "trend_reason_th" (why people are searching/watching this right now), and 3-5 Thai/EN "seo_keywords", citing real URLs from the live news feeds above when applicable.
 
 Return ONLY valid JSON matching this exact schema (no markdown commentary outside JSON):
 {
@@ -550,6 +559,9 @@ Return ONLY valid JSON matching this exact schema (no markdown commentary outsid
       "category": "mystery | history | knowledge | finance_life | comedy_meme",
       "category_label_th": "หมวดหมู่ภาษาไทยสั้นๆ",
       "recommended_theme": "one of the valid theme IDs",
+      "signal_source": "Google Trends + News",
+      "trend_reason_th": "เหตุผลที่ประเด็นนี้น่าทำคลิปตอนนี้ อิงจากเทรนด์ค้นหา/ข่าว/SEO",
+      "seo_keywords": ["คำค้น SEO 1", "คำค้น SEO 2", "คำค้น SEO 3"],
       "title_th": "ชื่อเรื่องภาษาไทยน่าคลิกแต่ซื่อสัตย์ต่อข้อเท็จจริง",
       "title_en": "Compelling accurate English title",
       "hook_th": "ประโยคเปิด Hook ภาษาไทย 1-2 ประโยค",
@@ -572,27 +584,33 @@ Return ONLY valid JSON matching this exact schema (no markdown commentary outsid
 
   let data = null;
   let grounded = false;
+  let usedModel = resolveGeminiModel(model);
+  const totalLiveSignals =
+    liveSignals.trends.length + liveSignals.news.length + liveSignals.seoSuggestions.length;
 
-  // Attempt 1: Live Google Search Grounding (no responseMimeType since search tool + JSON mime can clash on some endpoints)
-  try {
-    const groundedRes = await callGeminiGenerateContent({
-      apiKey,
-      model,
-      payload: {
-        contents: [{parts: [{text: prompt}]}],
-        tools: [{google_search: {}}],
-        generationConfig: {temperature: 0.4},
-      },
-    });
-    if (groundedRes.ok) {
-      data = groundedRes.data;
-      grounded = Boolean(data?.candidates?.[0]?.groundingMetadata?.webSearchQueries?.length || data?.candidates?.[0]?.groundingMetadata?.groundingChunks?.length);
+  // Attempt 1: Live Google Search Grounding (skip straight to JSON mode if RSS/SEO live feeds already succeeded to save quota & latency)
+  if (totalLiveSignals === 0) {
+    try {
+      const groundedRes = await callGeminiGenerateContent({
+        apiKey,
+        model,
+        payload: {
+          contents: [{parts: [{text: prompt}]}],
+          tools: [{google_search: {}}],
+          generationConfig: {temperature: 0.4},
+        },
+      });
+      if (groundedRes.ok) {
+        data = groundedRes.data;
+        usedModel = groundedRes.model;
+        grounded = Boolean(data?.candidates?.[0]?.groundingMetadata?.webSearchQueries?.length || data?.candidates?.[0]?.groundingMetadata?.groundingChunks?.length);
+      }
+    } catch {
+      // Fall back below
     }
-  } catch {
-    // Fall back below
   }
 
-  // Attempt 2: Standard JSON generation fallback if Search Grounding unavailable
+  // Attempt 2: Standard JSON generation (fed with live Google Trends / News / YouTube SEO signals)
   if (!data) {
     const fallbackRes = await callGeminiGenerateContent({
       apiKey,
@@ -609,7 +627,7 @@ Return ONLY valid JSON matching this exact schema (no markdown commentary outsid
       throw new Error(`Gemini API error (${fallbackRes.status}): ${fallbackRes.errText}`);
     }
     data = fallbackRes.data;
-    grounded = false;
+    usedModel = fallbackRes.model;
   }
 
   const candidate = data?.candidates?.[0];
@@ -672,6 +690,11 @@ Return ONLY valid JSON matching this exact schema (no markdown commentary outsid
       category: String(item?.category || (category === 'all' ? 'mystery' : category)),
       category_label_th: String(item?.category_label_th || 'AI ค้นคว้า'),
       recommended_theme: recTheme,
+      signal_source: String(item?.signal_source || (totalLiveSignals > 0 ? 'Google Trends / News / SEO' : 'Gemini Research')),
+      trend_reason_th: String(item?.trend_reason_th || ''),
+      seo_keywords: Array.isArray(item?.seo_keywords)
+        ? item.seo_keywords.map((k) => String(k).trim()).filter(Boolean).slice(0, 6)
+        : [],
       title_th: String(item?.title_th || item?.title_en || `Topic ${idx + 1}`),
       title_en: String(item?.title_en || item?.title_th || `Topic ${idx + 1}`),
       hook_th: String(item?.hook_th || ''),
@@ -694,10 +717,239 @@ Return ONLY valid JSON matching this exact schema (no markdown commentary outsid
     };
   });
 
+  const liveNewsSources = liveSignals.news.slice(0, 4).map((n) => ({title: n.title, url: n.url}));
+
   return {
     topics,
-    grounded,
+    grounded: Boolean(grounded || totalLiveSignals > 0),
+    model: usedModel,
+    groundingSources: groundingSources.length > 0 ? groundingSources.slice(0, 6) : liveNewsSources,
+    liveSignals,
+    signalSummary: {
+      trendsCount: liveSignals.trends.length,
+      newsCount: liveSignals.news.length,
+      seoCount: liveSignals.seoSuggestions.length,
+      total: totalLiveSignals,
+    },
+  };
+}
+
+function decodeXmlEntities(str) {
+  return String(str || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractXmlTag(block, tagName) {
+  const re = new RegExp(`<${tagName}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tagName}>`, 'i');
+  const m = re.exec(block);
+  return m ? decodeXmlEntities(m[1]) : '';
+}
+
+function extractXmlItems(xmlText, limit = 10) {
+  const items = [];
+  const itemRe = /<item\b[^>]*>([\s\S]*?)<\/item>/gi;
+  let m;
+  while ((m = itemRe.exec(xmlText)) !== null && items.length < limit) {
+    items.push(m[1]);
+  }
+  return items;
+}
+
+async function fetchTextWithTimeout(url, timeoutMs = 5000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const resp = await fetch(url, {
+      signal: controller.signal,
+      headers: {'User-Agent': 'Mozilla/5.0 (compatible; StoryVideoFactory/1.0)'},
+    });
+    if (!resp.ok) return '';
+    return await resp.text();
+  } catch {
+    return '';
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function fetchLiveTrendAndNewsSignals({category = 'all', query = ''} = {}) {
+  const cleanQuery = String(query || '').trim();
+  const newsQueriesByCategory = {
+    all: '',
+    mystery: 'เรื่องลึกลับ OR ปริศนา OR ค้นพบ OR โบราณคดี',
+    history: 'ประวัติศาสตร์ OR โบราณ OR สงครามโลก OR อารยธรรม',
+    knowledge: 'วิทยาศาสตร์ OR อวกาศ OR เทคโนโลยี OR AI OR งานวิจัย',
+    finance_life: 'การเงิน OR เศรษฐกิจ OR จิตวิทยา OR เตือนภัย',
+    comedy_meme: 'ไวรัล OR เรื่องแปลก OR สัตว์โลก',
+  };
+  const seoSeedsByCategory = {
+    all: 'ทำไม ',
+    mystery: 'ปริศนา ',
+    history: 'ประวัติศาสตร์ ',
+    knowledge: 'ความลับของ ',
+    finance_life: 'จิตวิทยา การเงิน ',
+    comedy_meme: 'เรื่องแปลก ',
+  };
+
+  const newsQuery = cleanQuery || newsQueriesByCategory[category] || '';
+  const newsUrl = newsQuery
+    ? `https://news.google.com/rss/search?q=${encodeURIComponent(newsQuery)}&hl=th&gl=TH&ceid=TH:th`
+    : 'https://news.google.com/rss?hl=th&gl=TH&ceid=TH:th';
+  const seoSeed = cleanQuery || seoSeedsByCategory[category] || 'ทำไม ';
+  const ytSeoUrl = `https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&hl=th&q=${encodeURIComponent(seoSeed)}`;
+  const trendsThUrl = 'https://trends.google.com/trending/rss?geo=TH';
+  const trendsUsUrl = 'https://trends.google.com/trending/rss?geo=US';
+
+  const [trendsThXml, trendsUsXml, newsXml, seoJsonText] = await Promise.all([
+    fetchTextWithTimeout(trendsThUrl),
+    fetchTextWithTimeout(trendsUsUrl),
+    fetchTextWithTimeout(newsUrl),
+    fetchTextWithTimeout(ytSeoUrl),
+  ]);
+
+  const trends = [];
+  for (const [region, xml] of [['TH', trendsThXml], ['US', trendsUsXml]]) {
+    for (const rawItem of extractXmlItems(xml, 5)) {
+      const title = extractXmlTag(rawItem, 'title');
+      if (!title) continue;
+      trends.push({
+        region,
+        title,
+        traffic: extractXmlTag(rawItem, 'ht:approx_traffic'),
+        newsTitle: extractXmlTag(rawItem, 'ht:news_item_title'),
+        url: extractXmlTag(rawItem, 'ht:news_item_url') || extractXmlTag(rawItem, 'link'),
+      });
+    }
+  }
+
+  const news = [];
+  for (const rawItem of extractXmlItems(newsXml, 10)) {
+    const title = extractXmlTag(rawItem, 'title');
+    if (!title) continue;
+    news.push({
+      title,
+      source: extractXmlTag(rawItem, 'source'),
+      pubDate: extractXmlTag(rawItem, 'pubDate'),
+      url: extractXmlTag(rawItem, 'link'),
+    });
+  }
+
+  let seoSuggestions = [];
+  if (seoJsonText) {
+    try {
+      const parsedSeo = JSON.parse(seoJsonText);
+      if (Array.isArray(parsedSeo?.[1])) {
+        seoSuggestions = parsedSeo[1].map((s) => String(s).trim()).filter(Boolean).slice(0, 12);
+      }
+    } catch {
+      // ignore malformed suggest JSON
+    }
+  }
+
+  return {
+    trends: trends.slice(0, 8),
+    news: news.slice(0, 10),
+    seoSuggestions,
+    fetchedAt: new Date().toISOString(),
+  };
+}
+
+function formatLiveSignalsForPrompt(liveSignals) {
+  if (!liveSignals) return '';
+  const blocks = [];
+  if (liveSignals.trends?.length > 0) {
+    const lines = liveSignals.trends.map(
+      (t, i) => `${i + 1}. [${t.region}] ${t.title}${t.traffic ? ` (${t.traffic})` : ''}${t.newsTitle ? ` — ${t.newsTitle}` : ''}${t.url ? ` [${t.url}]` : ''}`,
+    );
+    blocks.push(`[LIVE GOOGLE TRENDS TODAY]\n${lines.join('\n')}`);
+  }
+  if (liveSignals.news?.length > 0) {
+    const lines = liveSignals.news.map(
+      (n, i) => `${i + 1}. ${n.title}${n.source ? ` (${n.source})` : ''}${n.url ? ` — ${n.url}` : ''}`,
+    );
+    blocks.push(`[CURRENT GOOGLE NEWS HEADLINES]\n${lines.join('\n')}`);
+  }
+  if (liveSignals.seoSuggestions?.length > 0) {
+    blocks.push(`[YOUTUBE / GOOGLE SEO SEARCH QUERIES]\n${liveSignals.seoSuggestions.join(' | ')}`);
+  }
+  return blocks.join('\n\n');
+}
+
+export async function autoDiscoverAndCreateScript({
+  category = 'all',
+  query = '',
+  sceneCount = 7,
+  apiKey,
+  model = DEFAULT_GEMINI_MODEL,
+  episodeId,
+  themesList = [],
+  selectedThemeId = 'mystery_25d',
+  autoSwitchTheme = true,
+}) {
+  const research = await researchTopicsWithGemini({
+    category,
+    query,
+    count: 4,
+    apiKey,
     model,
-    groundingSources: groundingSources.slice(0, 6),
+    themesList,
+    includeLiveSignals: true,
+  });
+
+  const ranked = [...research.topics].sort((a, b) => {
+    const verdictWeight = {verified_true: 30, mostly_true: 20, mixed_unproven: 5, urban_legend_false: 0};
+    const scoreA = (a.credibility?.score ?? 50) + (verdictWeight[a.credibility?.verdict] ?? 0);
+    const scoreB = (b.credibility?.score ?? 50) + (verdictWeight[b.credibility?.verdict] ?? 0);
+    return scoreB - scoreA;
+  });
+
+  const chosenTopic = ranked[0];
+  const validThemeSet = new Set((themesList || []).map((t) => t.theme_id).filter(Boolean));
+  const usedThemeId =
+    autoSwitchTheme && chosenTopic.recommended_theme && (validThemeSet.size === 0 || validThemeSet.has(chosenTopic.recommended_theme))
+      ? chosenTopic.recommended_theme
+      : selectedThemeId;
+
+  const cred = chosenTopic.credibility;
+  const factCheckContext = [
+    chosenTopic.trend_reason_th ? `Trend/SEO Angle: ${chosenTopic.trend_reason_th}` : '',
+    chosenTopic.seo_keywords?.length ? `Target SEO Keywords: ${chosenTopic.seo_keywords.join(', ')}` : '',
+    cred?.verdict_label_th ? `Verdict: ${cred.verdict_label_th} (${cred.score}%)` : '',
+    cred?.summary_th ? `Fact-check summary: ${cred.summary_th}` : '',
+    cred?.verified_facts_th?.length ? `Verified facts: ${cred.verified_facts_th.join('; ')}` : '',
+    cred?.myths_or_errors_th?.length ? `Myths/Unproven points (DO NOT state as confirmed fact): ${cred.myths_or_errors_th.join('; ')}` : '',
+    cred?.storytelling_advice_th ? `Storytelling guidance: ${cred.storytelling_advice_th}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const fullTitle = `${chosenTopic.title_th} (${chosenTopic.title_en})`;
+  const {th, en} = await generateScriptWithGemini({
+    topic: fullTitle,
+    themeId: usedThemeId,
+    sceneCount,
+    apiKey,
+    model: research.model || model,
+    episodeId,
+    themesList,
+    factCheckContext,
+  });
+
+  return {
+    chosenTopic,
+    usedThemeId,
+    liveSignals: research.liveSignals,
+    signalSummary: research.signalSummary,
+    modelUsed: research.model,
+    th,
+    en,
   };
 }

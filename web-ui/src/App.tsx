@@ -26,12 +26,22 @@ interface TopicIdea {
   category?: string;
   category_label_th?: string;
   recommended_theme?: string;
+  signal_source?: string;
+  trend_reason_th?: string;
+  seo_keywords?: string[];
   title_th: string;
   title_en: string;
   hook_th: string;
   hook_en: string;
   is_ai_researched?: boolean;
   credibility?: TopicCredibility;
+}
+
+interface LiveSignalsData {
+  trends?: Array<{region?: string; title: string; traffic?: string; newsTitle?: string; url?: string}>;
+  news?: Array<{title: string; source?: string; url?: string}>;
+  seoSuggestions?: string[];
+  fetchedAt?: string | null;
 }
 
 const TOPIC_CATEGORIES = [
@@ -159,6 +169,8 @@ export const App: React.FC = () => {
   const [researchError, setResearchError] = useState<string>('');
   const [researchInfo, setResearchInfo] = useState<string>('');
   const [researchedTopics, setResearchedTopics] = useState<TopicIdea[]>([]);
+  const [liveSignalsData, setLiveSignalsData] = useState<LiveSignalsData | null>(null);
+  const [isAutoCreatingStory, setIsAutoCreatingStory] = useState<boolean>(false);
   const [generatingFromTopicId, setGeneratingFromTopicId] = useState<string>('');
   const [ttsProvider, setTtsProvider] = useState<'edge' | 'gemini'>('edge');
   const [geminiTtsVoice, setGeminiTtsVoice] = useState<string>('Charon');
@@ -420,16 +432,72 @@ export const App: React.FC = () => {
         return;
       }
       setResearchedTopics(data.topics || []);
+      setLiveSignalsData(data.liveSignals || null);
+      const sig = data.signalSummary;
       setResearchInfo(
-        data.grounded
-          ? `ค้นคว้าด้วย Google Search Grounding (${data.model}) สำเร็จ — พบ ${data.topics?.length || 0} เรื่องพร้อมผลตรวจความน่าเชื่อถือ`
-          : `วิเคราะห์ด้วย ${data.model} สำเร็จ — พบ ${data.topics?.length || 0} เรื่องพร้อมผลตรวจความน่าเชื่อถือ`,
+        sig && sig.total > 0
+          ? `สแกน Google Trends (${sig.trendsCount}) • Google News (${sig.newsCount}) • YouTube SEO (${sig.seoCount}) + วิเคราะห์โดย ${data.model}`
+          : data.grounded
+            ? `ค้นคว้าด้วย Google Search Grounding (${data.model}) สำเร็จ — พบ ${data.topics?.length || 0} เรื่อง`
+            : `วิเคราะห์ด้วย ${data.model} สำเร็จ — พบ ${data.topics?.length || 0} เรื่องพร้อมผลตรวจความน่าเชื่อถือ`,
       );
-      setStatusMsg(`Gemini researched ${data.topics?.length || 0} fact-checked story topics.`);
+      setStatusMsg(`Gemini researched ${data.topics?.length || 0} trending & fact-checked story topics.`);
     } catch (err) {
       setResearchError((err as Error).message);
     } finally {
       setIsResearchingTopics(false);
+    }
+  };
+
+  const handleAutoCreateStoryFromTrends = async () => {
+    setResearchError('');
+    setResearchInfo('');
+    if (!hasGeminiKey) {
+      setShowApiSettings(true);
+      const msg = 'กรุณาใส่และบันทึก GEMINI_API_KEY ในเมนู API Keys ด้านบนก่อนครับ';
+      setResearchError(msg);
+      setStatusMsg(msg);
+      return;
+    }
+    setIsAutoCreatingStory(true);
+    setStatusMsg('Gemini กำลังสแกน Google Trends + ข่าววันนี้ + YouTube SEO แล้วเลือกเรื่องน่าสนใจสร้างสคริปต์ให้อัตโนมัติ...');
+    try {
+      const res = await fetch('/api/topics/auto-story', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          category: selectedTopicCategory,
+          query: topicResearchQuery.trim(),
+          sceneCount,
+          selectedThemeId,
+          autoSwitchTheme: autoApplyTopicTheme,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const errMsg = data.error || 'Auto story discovery failed';
+        setResearchError(errMsg);
+        setStatusMsg(`Auto Story ล้มเหลว: ${errMsg}`);
+        return;
+      }
+      setLiveSignalsData(data.liveSignals || null);
+      if (data.chosenTopic) {
+        setResearchedTopics([data.chosenTopic]);
+      }
+      await loadEpisodes();
+      setActiveEpId(data.id);
+      if (data.usedThemeId) setSelectedThemeId(data.usedThemeId);
+      setShowTopics(false);
+      const scoreText = data.chosenTopic?.credibility?.score != null ? ` • ความน่าเชื่อถือ ${data.chosenTopic.credibility.score}%` : '';
+      setStatusMsg(
+        `Gemini Auto-Story สร้างตอน ${data.id} สำเร็จ: "${data.chosenTopic?.title_th || data.id}" (${data.usedThemeId}${scoreText})`,
+      );
+    } catch (err) {
+      const errMsg = (err as Error).message;
+      setResearchError(errMsg);
+      setStatusMsg(`Auto Story Error: ${errMsg}`);
+    } finally {
+      setIsAutoCreatingStory(false);
     }
   };
 
@@ -891,6 +959,22 @@ export const App: React.FC = () => {
             Sync Drop-Ins & Prompts
           </button>
           <button
+            onClick={handleAutoCreateStoryFromTrends}
+            disabled={isAutoCreatingStory}
+            title="สแกน Google Trends + ข่าววันนี้ + YouTube SEO แล้วให้ Gemini เลือกเรื่องและเขียนสคริปต์ 2 ภาษาอัตโนมัติ (ดึงข่าว/เทรนด์ฟรี 0฿)"
+            style={{
+              background: isAutoCreatingStory ? '#1E293B' : 'linear-gradient(135deg, #22C55E 0%, #38BDF8 100%)',
+              color: isAutoCreatingStory ? '#94A3B4' : '#07090E',
+              border: 'none',
+              padding: '10px 16px',
+              borderRadius: 6,
+              fontWeight: 800,
+              cursor: isAutoCreatingStory ? 'wait' : 'pointer',
+            }}
+          >
+            {isAutoCreatingStory ? 'Gemini กำลังหาเทรนด์ & สร้างเรื่อง...' : '✨ Gemini Auto หาเรื่อง & สร้างบท'}
+          </button>
+          <button
             onClick={() => handleFindTopics(selectedTopicCategory)}
             style={{background: '#C92A2A', color: '#FFF', border: 'none', padding: '10px 18px', borderRadius: 6, fontWeight: 700, cursor: 'pointer'}}
           >
@@ -1181,10 +1265,10 @@ export const App: React.FC = () => {
             <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8}}>
               <div>
                 <div style={{fontSize: 14, fontWeight: 700, color: '#38BDF8'}}>
-                  Gemini AI Topic Discovery & Fact-Checker (ค้นหาเรื่อง + วิจัยความน่าเชื่อถือ ถูก/ผิด)
+                  Gemini AI Trend, News, SEO & Fact-Checker (ค้นหาเรื่องอัตโนมัติจาก Google/ข่าว/SEO)
                 </div>
                 <div style={{fontSize: 11, color: '#9BA3B4', marginTop: 2}}>
-                  ให้ Gemini ค้นหาเรื่องใหม่ในหมวดที่เลือก หรือพิมพ์หัวข้อ/ข่าวลือเพื่อเช็กว่าจริงเท็จแค่ไหน ก่อนนำไปเขียนบท
+                  ดึง Google Trends + Google News + YouTube SEO ฟรี 0฿ แล้วให้ Gemini วิเคราะห์ความน่าเชื่อถือ ถูก/ผิด หรือเลือกเรื่องสร้างบทให้เลยใน 1 คลิก
                 </div>
               </div>
               {researchInfo && <span style={{fontSize: 11, color: '#4ADE80', fontWeight: 600}}>{researchInfo}</span>}
@@ -1197,28 +1281,88 @@ export const App: React.FC = () => {
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') handleResearchTopicsWithGemini();
                 }}
-                placeholder="พิมพ์เรื่อง/ข่าวลือที่อยากเช็ก หรือเว้นว่างให้ Gemini ค้นหาเรื่องเด็ดในหมวดนี้..."
-                style={{flex: '1 1 340px', padding: '9px 12px', background: '#07090E', color: '#FFF', border: '1px solid #2A354A', borderRadius: 6, fontSize: 13}}
+                placeholder="พิมพ์คำค้น/ข่าวลือที่อยากเช็ก หรือเว้นว่างให้สแกนเทรนด์ Google + ข่าววันนี้ + YouTube SEO เอง..."
+                style={{flex: '1 1 320px', padding: '9px 12px', background: '#07090E', color: '#FFF', border: '1px solid #2A354A', borderRadius: 6, fontSize: 13}}
               />
               <button
                 type="button"
                 onClick={handleResearchTopicsWithGemini}
-                disabled={isResearchingTopics}
+                disabled={isResearchingTopics || isAutoCreatingStory}
                 style={{
                   background: isResearchingTopics ? '#1E293B' : '#38BDF8',
                   color: isResearchingTopics ? '#94A3B4' : '#0A0D14',
                   border: 'none',
                   borderRadius: 6,
-                  padding: '9px 18px',
+                  padding: '9px 16px',
                   fontWeight: 800,
                   fontSize: 13,
                   cursor: isResearchingTopics ? 'wait' : 'pointer',
                   whiteSpace: 'nowrap',
                 }}
               >
-                {isResearchingTopics ? 'Gemini กำลังค้นหาและวิจัย...' : 'Gemini ค้นหาเรื่อง & ตรวจถูก/ผิด'}
+                {isResearchingTopics ? 'กำลังสแกนเทรนด์/ข่าว...' : '🔍 ค้นหาเทรนด์/ข่าว/SEO + ตรวจถูกผิด'}
+              </button>
+              <button
+                type="button"
+                onClick={handleAutoCreateStoryFromTrends}
+                disabled={isAutoCreatingStory || isResearchingTopics}
+                style={{
+                  background: isAutoCreatingStory ? '#1E293B' : '#22C55E',
+                  color: isAutoCreatingStory ? '#94A3B4' : '#07090E',
+                  border: 'none',
+                  borderRadius: 6,
+                  padding: '9px 16px',
+                  fontWeight: 800,
+                  fontSize: 13,
+                  cursor: isAutoCreatingStory ? 'wait' : 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {isAutoCreatingStory ? 'กำลังเลือกเรื่อง & เขียนบท...' : '⚡ เลือกเรื่องฮิต & สร้างบททันที (1-Click)'}
               </button>
             </div>
+
+            {liveSignalsData && (
+              <div style={{marginTop: 10, padding: 10, background: '#070A11', border: '1px solid #1E293B', borderRadius: 6, fontSize: 11, color: '#CBD5E1', display: 'flex', flexDirection: 'column', gap: 6}}>
+                <div style={{fontWeight: 700, color: '#38BDF8'}}>
+                  Live Signals ที่สแกนได้ล่าสุด (ฟรี 0฿):
+                </div>
+                {liveSignalsData.trends && liveSignalsData.trends.length > 0 && (
+                  <div style={{display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center'}}>
+                    <span style={{color: '#F59E0B', fontWeight: 700}}>Google Trends:</span>
+                    {liveSignalsData.trends.slice(0, 5).map((tr, i) => (
+                      <span key={i} style={{background: '#161E2E', border: '1px solid #2A354A', borderRadius: 99, padding: '2px 8px', color: '#FDE68A'}}>
+                        {tr.title}{tr.traffic ? ` (${tr.traffic})` : ''}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {liveSignalsData.seoSuggestions && liveSignalsData.seoSuggestions.length > 0 && (
+                  <div style={{display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center'}}>
+                    <span style={{color: '#4ADE80', fontWeight: 700}}>YouTube/Search SEO:</span>
+                    {liveSignalsData.seoSuggestions.slice(0, 6).map((q, i) => (
+                      <span key={i} style={{background: '#0F2419', border: '1px solid #1F4E37', borderRadius: 99, padding: '2px 8px', color: '#86EFAC'}}>
+                        {q}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {liveSignalsData.news && liveSignalsData.news.length > 0 && (
+                  <div style={{display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center'}}>
+                    <span style={{color: '#38BDF8', fontWeight: 700}}>Google News:</span>
+                    {liveSignalsData.news.slice(0, 3).map((nw, i) =>
+                      nw.url ? (
+                        <a key={i} href={nw.url} target="_blank" rel="noreferrer" style={{color: '#93C5FD', textDecoration: 'underline'}}>
+                          {nw.title}
+                        </a>
+                      ) : (
+                        <span key={i}>{nw.title}</span>
+                      ),
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
             {researchError && (
               <div style={{marginTop: 10, padding: 8, background: 'rgba(201, 42, 42, 0.2)', border: '1px solid #C92A2A', borderRadius: 6, fontSize: 12, color: '#FCA5A5'}}>
@@ -1275,6 +1419,29 @@ export const App: React.FC = () => {
 
                         <div style={{fontWeight: 700, fontSize: 15, marginBottom: 3}}>{t.title_th}</div>
                         <div style={{fontSize: 12, color: '#9BA3B4', marginBottom: 6}}>{t.title_en}</div>
+                        {(t.signal_source || t.trend_reason_th || (t.seo_keywords && t.seo_keywords.length > 0)) && (
+                          <div style={{marginBottom: 8, fontSize: 11, display: 'flex', flexDirection: 'column', gap: 4}}>
+                            {t.signal_source && (
+                              <span style={{alignSelf: 'flex-start', background: '#172554', color: '#93C5FD', border: '1px solid #1D4ED8', borderRadius: 4, padding: '2px 7px', fontWeight: 700}}>
+                                แหล่งที่มา: {t.signal_source}
+                              </span>
+                            )}
+                            {t.trend_reason_th && (
+                              <div style={{color: '#93C5FD'}}>
+                                <strong>จังหวะเทรนด์/ข่าว:</strong> {t.trend_reason_th}
+                              </div>
+                            )}
+                            {t.seo_keywords && t.seo_keywords.length > 0 && (
+                              <div style={{display: 'flex', gap: 4, flexWrap: 'wrap'}}>
+                                {t.seo_keywords.map((kw, ki) => (
+                                  <span key={ki} style={{background: '#0F2419', color: '#86EFAC', border: '1px solid #1F4E37', borderRadius: 99, padding: '1px 7px', fontSize: 10.5}}>
+                                    #{kw}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
                         <p style={{fontSize: 12, color: '#E2E8F0', margin: '0 0 10px', lineHeight: 1.45}}>
                           Hook: {t.hook_th}
                         </p>
