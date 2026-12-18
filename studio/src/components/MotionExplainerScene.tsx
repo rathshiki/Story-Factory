@@ -500,28 +500,6 @@ export const MotionExplainerScene: React.FC<MotionExplainerSceneProps> = ({
           )}
         </div>
       ) : null}
-
-      {/* Floating Green Badge when Spotlight + Full Illustration is Active */}
-      {diagramType === 'spotlight' && imgSrc ? (
-        <div
-          style={{
-            position: 'absolute',
-            right: isVertical ? 64 : 90,
-            bottom: isVertical ? 360 : 170,
-            backgroundColor: P.green,
-            color: '#0A0D14',
-            borderRadius: 99,
-            padding: '10px 24px',
-            fontFamily: lang === 'th' ? FONTS.th : FONTS.en,
-            fontWeight: 800,
-            fontSize: 26,
-            boxShadow: '0 10px 28px rgba(34, 197, 94, 0.5)',
-            zIndex: 32,
-          }}
-        >
-          ✓ {lang === 'th' ? 'ภาพประกอบจริง + Motion' : 'ILLUSTRATED MOTION'}
-        </div>
-      ) : null}
     </div>
   );
 };
