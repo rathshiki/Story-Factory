@@ -15,7 +15,7 @@ Read this file together with `.agent/skills/story-video-factory/SKILL.md` before
 ---
 
 ## 2. Visual Prompt Continuity & Safe Zones
-- **Consistent Prompt Format:** Keep `visual_prompt` clean in its 3-block format (`[VIDEO STYLE]` / `[SCENE X/Y]` / `[CONSISTENCY]`) via `web-ui/promptFormatter.js`, and strip meta-headers via `extract_core_scene_prompt()` before sending to stateless APIs (ComfyUI / FLUX / Imagen / Kling).
+- **Consistent Prompt Format:** Keep `visual_prompt` clean in its 3-block format (`[VIDEO STYLE]` / `[SCENE X/Y]` / `[CONSISTENCY]`) via `web-ui/promptFormatter.js`, and strip meta-headers via `extract_core_scene_prompt()` + `ensure_english_generation_prompt()` before sending to stateless APIs (ComfyUI / FLUX / Imagen / Kling) so CLIP encoders receive pure English with zero Thai tokens.
 - **Zero Embedded Text:** Instruct image/video generators `"no embedded text, no subtitles, no watermarks"` so Remotion's Word-Pop `SubtitleBar` stays readable and clean.
 - **No Unwanted Cover Leakage:** Only attach `cover.background_image = 'assets/ep_001/bg_lighthouse.png'` for `mystery_25d` and `realistic_ai_video`, never onto unrelated light/diagram themes.
 

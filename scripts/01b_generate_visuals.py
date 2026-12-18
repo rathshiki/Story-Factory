@@ -614,6 +614,71 @@ def find_existing_dropin(folder: Path, scene_id: int, exts: tuple[str, ...]) -> 
     return None
 
 
+def has_thai(text: str) -> bool:
+    return bool(re.search(r"[\u0E00-\u0E7F]", str(text or "")))
+
+
+def translate_prompt_to_english_gemini(prompt: str, narration: str, api_key: str) -> str:
+    """Translate Thai visual prompt/narration into concise English visual tags for ComfyUI CLIP."""
+    if not api_key:
+        return ""
+    ask = (
+        "Convert this scene description into ONE concise descriptive English prompt (15-30 words) "
+        "for an AI image/video generator (ComfyUI/SDXL/Flux). Focus on concrete subject, action, setting, and camera framing. "
+        "Return ONLY the English prompt text with zero quotes, zero Thai, and zero commentary.\n"
+        f"Visual text: {prompt}\n"
+        f"Narration context: {narration}"
+    )
+    payload = {
+        "contents": [{"parts": [{"text": ask}]}],
+        "generationConfig": {"temperature": 0.2, "maxOutputTokens": 90},
+    }
+    for model in ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite"):
+        url = (
+            "https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{model}:generateContent?key={api_key}"
+        )
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+            out = " ".join(str(p.get("text", "")).strip() for p in parts).strip()
+            out = re.sub(r"[\u0E00-\u0E7F]+", "", out).strip(" \"'")
+            if out:
+                return out
+        except Exception:
+            continue
+    return ""
+
+
+def ensure_english_generation_prompt(
+    core_prompt: str,
+    en_scene_prompt: str,
+    narration: str,
+    gemini_key: str,
+) -> str:
+    """Guarantee an English-only scene prompt for ComfyUI/Flux/SDXL CLIP encoders."""
+    cleaned = re.sub(r"\([^)]*[\u0E00-\u0E7F][^)]*\)", "", str(core_prompt or "")).strip()
+    if cleaned and not has_thai(cleaned):
+        return cleaned
+    en_clean = re.sub(r"\([^)]*[\u0E00-\u0E7F][^)]*\)", "", str(en_scene_prompt or "")).strip()
+    if en_clean and not has_thai(en_clean):
+        return en_clean
+    if gemini_key:
+        translated = translate_prompt_to_english_gemini(cleaned or core_prompt, narration, gemini_key)
+        if translated:
+            return translated
+    ascii_only = re.sub(r"[\u0E00-\u0E7F]+", "", cleaned or core_prompt)
+    ascii_only = re.sub(r"\s{2,}", " ", ascii_only).strip(" ,:;-")
+    return ascii_only or "Atmospheric cinematic storytelling scene, dramatic lighting"
+
+
 def extract_core_scene_prompt(raw_prompt: str) -> str:
     """Strip formatted [VIDEO STYLE: ...] / [CONSISTENCY ...] blocks for stateless APIs or re-theming."""
     text = str(raw_prompt or "").strip()
@@ -764,6 +829,14 @@ def process_episode(
         raise FileNotFoundError(f"No episode_th.json or episode_en.json found in {ep_dir}")
 
     primary_ep = load_json(existing_eps[0])
+    en_ep_path = ep_dir / "episode_en.json"
+    en_scenes_by_id: dict[int, dict[str, Any]] = {}
+    if en_ep_path.exists():
+        try:
+            for idx_e, esc in enumerate(load_json(en_ep_path).get("scenes", []), start=1):
+                en_scenes_by_id[int(esc.get("id", idx_e))] = esc
+        except Exception:
+            pass
     ep_id = primary_ep.get("episode_id") or ep_dir.name
     theme_id = primary_ep.get("theme_id") or "mystery_25d"
     effective_tier = budget_tier or primary_ep.get("budget_tier") or ""
@@ -815,8 +888,17 @@ def process_episode(
         sid = int(sc.get("id", idx))
         effective_type = sc.get("scene_type") or theme_id
         eff_cfg = theme_cfg if effective_type == theme_id else (load_theme_config(root_dir, effective_type) or theme_cfg)
-        eff_prefix = str(eff_cfg.get("prompt_prefix", prefix)).strip()
-        core_visual_prompt = extract_core_scene_prompt(sc.get("visual_prompt", ""))
+        eff_prefix = re.sub(r"[\u0E00-\u0E7F]+", "", str(eff_cfg.get("prompt_prefix", prefix))).strip()
+        raw_core = extract_core_scene_prompt(sc.get("visual_prompt", ""))
+        en_core = extract_core_scene_prompt(en_scenes_by_id.get(sid, {}).get("visual_prompt", ""))
+        core_visual_prompt = ensure_english_generation_prompt(
+            raw_core,
+            en_core,
+            str(sc.get("narration", "")),
+            gemini_key,
+        )
+        if raw_core != core_visual_prompt:
+            print(f"[Visuals] Scene {sid:02d} normalized Thai->EN prompt: {core_visual_prompt}")
 
         if effective_tier == "comfyui_pinokio":
             has_video_wf = bool(
@@ -855,6 +937,7 @@ def process_episode(
             prompt = f"{eff_prefix} {core_visual_prompt}".strip()
             ok = False
             if use_comfyui and comfy_caps.get("online"):
+                print(f"[ComfyUI] Scene {sid:02d} English prompt -> {prompt}")
                 ok = generate_comfyui_media(
                     prompt,
                     True,
@@ -898,6 +981,7 @@ def process_episode(
                 prompt = f"{eff_prefix} {core_visual_prompt}".strip()
                 ok = False
                 if use_comfyui and comfy_caps.get("online"):
+                    print(f"[ComfyUI] Scene {sid:02d} English prompt -> {prompt}")
                     ok = generate_comfyui_media(
                         prompt,
                         False,
