@@ -3,6 +3,50 @@ import path from 'node:path';
 
 import {applyThemePromptsToScript} from './promptFormatter.js';
 
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+
+const DEPRECATED_GEMINI_MODEL_MAP = {
+  'gemini-2.5-flash': 'gemini-3.5-flash-lite',
+  'gemini-2.5-pro': 'gemini-3.1-pro-preview',
+  'gemini-2.0-flash': 'gemini-3.5-flash-lite',
+  'gemini-2.0-flash-exp': 'gemini-3.5-flash-lite',
+};
+
+export function resolveGeminiModel(rawModel) {
+  const m = String(rawModel || '').trim();
+  if (!m) return DEFAULT_GEMINI_MODEL;
+  return DEPRECATED_GEMINI_MODEL_MAP[m] || m;
+}
+
+async function callGeminiGenerateContent({apiKey, model, payload}) {
+  const primary = resolveGeminiModel(model);
+  const candidates = [primary, ...FALLBACK_GEMINI_MODELS.filter((m) => m !== primary)];
+
+  let lastResp = null;
+  for (let i = 0; i < candidates.length; i += 1) {
+    const activeModel = candidates[i];
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload),
+    });
+    if (resp.ok) {
+      return {ok: true, status: resp.status, data: await resp.json(), model: activeModel};
+    }
+    lastResp = resp;
+    // Automatically try fallback models if primary is retired (404), overloaded (503), or rate-limited (429)
+    if ((resp.status === 404 || resp.status === 503 || resp.status === 429) && i < candidates.length - 1) {
+      continue;
+    }
+    break;
+  }
+
+  const errText = lastResp ? await lastResp.text() : 'Unknown Gemini API error';
+  return {ok: false, status: lastResp?.status || 500, errText};
+}
+
 export function maskSecret(val) {
   const s = String(val || '').trim();
   if (!s) return '';
@@ -29,7 +73,7 @@ export async function loadEnvConfig(rootDir) {
 
   return {
     geminiApiKey: envMap.GEMINI_API_KEY ?? process.env.GEMINI_API_KEY ?? '',
-    geminiModel: envMap.GEMINI_MODEL || process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+    geminiModel: resolveGeminiModel(envMap.GEMINI_MODEL || process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL),
     falKey: envMap.FAL_KEY ?? process.env.FAL_KEY ?? '',
     aiVisualProvider: envMap.AI_VISUAL_PROVIDER || process.env.AI_VISUAL_PROVIDER || 'auto',
     comfyuiUrl: envMap.COMFYUI_URL || process.env.COMFYUI_URL || 'http://127.0.0.1:8188',
@@ -349,26 +393,23 @@ export async function generateScriptWithGemini({
 
   const themeCfg = themesList.find((t) => t.theme_id === themeId) || null;
   const prompt = buildScriptPrompt({topic, themeId, sceneCount, themeCfg, factCheckContext});
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-  const resp = await fetch(url, {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({
+  const res = await callGeminiGenerateContent({
+    apiKey,
+    model,
+    payload: {
       contents: [{parts: [{text: prompt}]}],
       generationConfig: {
         temperature: 0.8,
         responseMimeType: 'application/json',
       },
-    }),
+    },
   });
 
-  if (!resp.ok) {
-    const errText = await resp.text();
-    throw new Error(`Gemini API error (${resp.status}): ${errText}`);
+  if (!res.ok) {
+    throw new Error(`Gemini API error (${res.status}): ${res.errText}`);
   }
 
-  const data = await resp.json();
+  const data = res.data;
   const textOut = data?.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!textOut) {
     throw new Error('Gemini API returned an empty response.');
@@ -377,7 +418,7 @@ export async function generateScriptWithGemini({
   return normalizeImportedPayload(textOut, {episodeId, themeId, fallbackTitle: topic, themesList});
 }
 
-export async function humanizeScriptWithGemini({script, lang = 'th', apiKey, model = 'gemini-2.5-flash'}) {
+export async function humanizeScriptWithGemini({script, lang = 'th', apiKey, model = DEFAULT_GEMINI_MODEL}) {
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY is not configured in .env.');
   }
@@ -410,23 +451,21 @@ ${JSON.stringify(sceneInput, null, 2)}
 
 Return ONLY valid JSON: {"scenes": [{"id": 1, "narration": "...", "on_screen_keyword": "..."}]}`;
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const resp = await fetch(url, {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({
+  const res = await callGeminiGenerateContent({
+    apiKey,
+    model,
+    payload: {
       contents: [{parts: [{text: prompt}]}],
       generationConfig: {
         temperature: 0.7,
         responseMimeType: 'application/json',
       },
-    }),
+    },
   });
-  if (!resp.ok) {
-    const errText = await resp.text();
-    throw new Error(`Gemini API error (${resp.status}): ${errText}`);
+  if (!res.ok) {
+    throw new Error(`Gemini API error (${res.status}): ${res.errText}`);
   }
-  const data = await resp.json();
+  const data = res.data;
   const rawOut = data?.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!rawOut) throw new Error('Gemini returned empty humanizer output.');
 
@@ -463,7 +502,7 @@ export async function researchTopicsWithGemini({
   query = '',
   count = 4,
   apiKey,
-  model = 'gemini-2.5-flash',
+  model = DEFAULT_GEMINI_MODEL,
   themesList = [],
 }) {
   if (!apiKey) {
@@ -531,24 +570,22 @@ Return ONLY valid JSON matching this exact schema (no markdown commentary outsid
   ]
 }`;
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
   let data = null;
   let grounded = false;
 
   // Attempt 1: Live Google Search Grounding (no responseMimeType since search tool + JSON mime can clash on some endpoints)
   try {
-    const groundedResp = await fetch(url, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({
+    const groundedRes = await callGeminiGenerateContent({
+      apiKey,
+      model,
+      payload: {
         contents: [{parts: [{text: prompt}]}],
         tools: [{google_search: {}}],
         generationConfig: {temperature: 0.4},
-      }),
+      },
     });
-    if (groundedResp.ok) {
-      data = await groundedResp.json();
+    if (groundedRes.ok) {
+      data = groundedRes.data;
       grounded = Boolean(data?.candidates?.[0]?.groundingMetadata?.webSearchQueries?.length || data?.candidates?.[0]?.groundingMetadata?.groundingChunks?.length);
     }
   } catch {
@@ -557,22 +594,21 @@ Return ONLY valid JSON matching this exact schema (no markdown commentary outsid
 
   // Attempt 2: Standard JSON generation fallback if Search Grounding unavailable
   if (!data) {
-    const fallbackResp = await fetch(url, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({
+    const fallbackRes = await callGeminiGenerateContent({
+      apiKey,
+      model,
+      payload: {
         contents: [{parts: [{text: prompt}]}],
         generationConfig: {
           temperature: 0.5,
           responseMimeType: 'application/json',
         },
-      }),
+      },
     });
-    if (!fallbackResp.ok) {
-      const errText = await fallbackResp.text();
-      throw new Error(`Gemini API error (${fallbackResp.status}): ${errText}`);
+    if (!fallbackRes.ok) {
+      throw new Error(`Gemini API error (${fallbackRes.status}): ${fallbackRes.errText}`);
     }
-    data = await fallbackResp.json();
+    data = fallbackRes.data;
     grounded = false;
   }
 

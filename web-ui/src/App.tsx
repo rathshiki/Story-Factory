@@ -129,7 +129,7 @@ export const App: React.FC = () => {
   const [sceneCount, setSceneCount] = useState<number>(7);
   const [hasGeminiKey, setHasGeminiKey] = useState<boolean>(false);
   const [maskedGeminiKey, setMaskedGeminiKey] = useState<string>('');
-  const [geminiModel, setGeminiModel] = useState<string>('gemini-2.5-flash');
+  const [geminiModel, setGeminiModel] = useState<string>('gemini-3.5-flash-lite');
   const [hasFalKey, setHasFalKey] = useState<boolean>(false);
   const [maskedFalKey, setMaskedFalKey] = useState<string>('');
   const [showApiSettings, setShowApiSettings] = useState<boolean>(false);
@@ -957,9 +957,10 @@ export const App: React.FC = () => {
                 onChange={(e) => setGeminiModel(e.target.value)}
                 style={{width: '100%', padding: '8px 10px', background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 6, fontSize: 13}}
               >
-                <option value="gemini-2.5-flash">gemini-2.5-flash (Fast & Low Cost)</option>
-                <option value="gemini-2.5-pro">gemini-2.5-pro (Higher Reasoning)</option>
-                <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+                <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Recommended • Fast & Free Tier)</option>
+                <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Fast Backup)</option>
+                <option value="gemini-3.8-flash">gemini-3.8-flash (Balanced Flash)</option>
+                <option value="gemini-3.1-pro-preview">gemini-3.1-pro-preview (Pro Reasoning • Paid Tier)</option>
               </select>
             </div>
 
