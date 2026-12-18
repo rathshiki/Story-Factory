@@ -32,6 +32,7 @@ DEFAULT_SYNC_SCOPES = {
         ".gitignore",
         "README.md",
         "MACBOOK_SETUP.md",
+        "AGENTS.md",
     ],
 }
 
