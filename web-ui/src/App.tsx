@@ -4,6 +4,7 @@ import {
   formatThemedVisualPrompt,
   hasFormattedThemePrompt,
 } from '../promptFormatter.js';
+import {mergeAndRemoveScene} from '../sceneUtils.js';
 
 interface CredibilitySource {
   title: string;
@@ -176,6 +177,16 @@ export const App: React.FC = () => {
   const [geminiTtsVoice, setGeminiTtsVoice] = useState<string>('Charon');
   const [isHumanizing, setIsHumanizing] = useState<boolean>(false);
   const [isUploadingBgm, setIsUploadingBgm] = useState<boolean>(false);
+  const [pendingDeleteScene, setPendingDeleteScene] = useState<{
+    index: number;
+    sceneId: number;
+    narration: string;
+    keyword: string;
+    neighborId: number;
+    isLastScene: boolean;
+    moveNarration: boolean;
+    moveKeyword: boolean;
+  } | null>(null);
 
   const loadAiConfig = async () => {
     try {
@@ -866,10 +877,50 @@ export const App: React.FC = () => {
     setCurrentScript({...currentScript, scenes: [...currentScript.scenes, newScene]});
   };
 
+  const executeRemoveScene = (index: number, opts?: {moveNarration?: boolean; moveKeyword?: boolean}) => {
+    if (!currentScript || currentScript.scenes.length <= 1) return;
+    const target = currentScript.scenes[index];
+    const nextScenes = mergeAndRemoveScene(currentScript.scenes, index, opts);
+    setCurrentScript({...currentScript, scenes: nextScenes});
+    setPendingDeleteScene(null);
+    const movedParts = [
+      opts?.moveNarration ? 'บทพากย์' : '',
+      opts?.moveKeyword ? 'ข้อความขึ้นจอ' : '',
+    ].filter(Boolean);
+    const targetNeighborIdx = index + 1 < currentScript.scenes.length ? index + 1 : index - 1;
+    const neighborId = currentScript.scenes[targetNeighborIdx]?.id;
+    setStatusMsg(
+      movedParts.length > 0 && neighborId !== undefined
+        ? `ลบ SCENE ${target?.id} และย้าย${movedParts.join(' + ')}ไป SCENE ${neighborId} แล้ว (กด Save Script Changes เพื่อบันทึก)`
+        : `ลบ SCENE ${target?.id} แล้ว (กด Save Script Changes เพื่อบันทึก)`,
+    );
+  };
+
   const removeScene = (index: number) => {
     if (!currentScript || currentScript.scenes.length <= 1) return;
-    const nextScenes = currentScript.scenes.filter((_, i) => i !== index);
-    setCurrentScript({...currentScript, scenes: nextScenes});
+    const target = currentScript.scenes[index];
+    if (!target) return;
+    const delNarr = String(target.narration || '').trim();
+    const delKw = String(target.on_screen_keyword || '').trim();
+
+    // If the scene has narration or on-screen text, prompt whether to carry them over to the next (or previous) shot
+    if (delNarr || delKw) {
+      const isLastScene = index === currentScript.scenes.length - 1;
+      const neighbor = currentScript.scenes[isLastScene ? index - 1 : index + 1];
+      setPendingDeleteScene({
+        index,
+        sceneId: target.id,
+        narration: delNarr,
+        keyword: delKw,
+        neighborId: neighbor.id,
+        isLastScene,
+        moveNarration: Boolean(delNarr),
+        moveKeyword: Boolean(delKw),
+      });
+      return;
+    }
+
+    executeRemoveScene(index, {moveNarration: false, moveKeyword: false});
   };
 
   const activeTheme = themes.find((t) => t.theme_id === selectedThemeId);
@@ -1971,10 +2022,12 @@ export const App: React.FC = () => {
                         </span>
                         {currentScript.scenes.length > 1 && (
                           <button
+                            type="button"
                             onClick={() => removeScene(idx)}
-                            style={{background: 'transparent', color: '#9BA3B4', border: '1px solid #2A354A', borderRadius: 4, padding: '2px 7px', fontSize: 11, cursor: 'pointer'}}
+                            title="ลบ Scene นี้ (หากมีบทพากย์หรือข้อความขึ้นจอ ระบบจะถามก่อนว่าต้องการย้ายไป Scene ถัดไปหรือไม่)"
+                            style={{background: '#2B151A', color: '#FCA5A5', border: '1px solid #7F1D1D', borderRadius: 4, padding: '2px 8px', fontSize: 11, fontWeight: 600, cursor: 'pointer'}}
                           >
-                            Remove
+                            ลบ Scene
                           </button>
                         )}
                       </div>
@@ -2201,6 +2254,118 @@ export const App: React.FC = () => {
           </div>
         </main>
       </div>
+
+      {pendingDeleteScene && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(5, 7, 12, 0.78)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+            zIndex: 1000,
+          }}
+          onClick={() => setPendingDeleteScene(null)}
+        >
+          <div
+            style={{
+              background: '#131822',
+              border: '1px solid #F59E0B',
+              borderRadius: 12,
+              padding: 20,
+              maxWidth: 520,
+              width: '100%',
+              boxShadow: '0 20px 50px rgba(0, 0, 0, 0.65)',
+              color: '#F3EFE0',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{fontSize: 16, fontWeight: 800, color: '#F59E0B', marginBottom: 6}}>
+              ลบ SCENE {pendingDeleteScene.sceneId} — ต้องการย้ายข้อความไปแทรกในฉาก{pendingDeleteScene.isLastScene ? 'ก่อนหน้า' : 'ถัดไป'}ไหม?
+            </div>
+            <div style={{fontSize: 12, color: '#9BA3B4', marginBottom: 12}}>
+              ฉากนี้มีข้อมูลบทพากย์ / ข้อความขึ้นจออยู่ คุณสามารถเลือกย้ายไปแทรกใน{' '}
+              <strong style={{color: '#38BDF8'}}>SCENE {pendingDeleteScene.neighborId}</strong>{' '}
+              ({pendingDeleteScene.isLastScene ? 'ต่อท้ายฉากก่อนหน้า' : 'แทรกด้านหน้าฉากถัดไป'}) ก่อนลบได้:
+            </div>
+
+            <div style={{background: '#0A0D14', border: '1px solid #242E42', borderRadius: 8, padding: 12, display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 14}}>
+              {pendingDeleteScene.narration && (
+                <label style={{display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer', fontSize: 12.5}}>
+                  <input
+                    type="checkbox"
+                    checked={pendingDeleteScene.moveNarration}
+                    onChange={(e) =>
+                      setPendingDeleteScene({...pendingDeleteScene, moveNarration: e.target.checked})
+                    }
+                    style={{marginTop: 3}}
+                  />
+                  <div>
+                    <div style={{fontWeight: 700, color: '#93C5FD'}}>ย้ายบทพากย์ (Narration)</div>
+                    <div style={{color: '#CBD5E1', marginTop: 2, lineHeight: 1.4}}>
+                      &ldquo;{pendingDeleteScene.narration}&rdquo;
+                    </div>
+                  </div>
+                </label>
+              )}
+
+              {pendingDeleteScene.keyword && (
+                <label style={{display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer', fontSize: 12.5}}>
+                  <input
+                    type="checkbox"
+                    checked={pendingDeleteScene.moveKeyword}
+                    onChange={(e) =>
+                      setPendingDeleteScene({...pendingDeleteScene, moveKeyword: e.target.checked})
+                    }
+                    style={{marginTop: 3}}
+                  />
+                  <div>
+                    <div style={{fontWeight: 700, color: '#D49E35'}}>ย้ายข้อความขึ้นจอ (On-screen Keyword)</div>
+                    <div style={{color: '#FDE68A', marginTop: 2}}>
+                      &ldquo;{pendingDeleteScene.keyword}&rdquo;
+                    </div>
+                  </div>
+                </label>
+              )}
+            </div>
+
+            <div style={{display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end'}}>
+              <button
+                type="button"
+                onClick={() => setPendingDeleteScene(null)}
+                style={{background: 'transparent', color: '#9BA3B4', border: '1px solid #334155', borderRadius: 6, padding: '8px 14px', fontSize: 12.5, cursor: 'pointer'}}
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  executeRemoveScene(pendingDeleteScene.index, {moveNarration: false, moveKeyword: false})
+                }
+                style={{background: '#7F1D1D', color: '#FECACA', border: '1px solid #DC2626', borderRadius: 6, padding: '8px 14px', fontSize: 12.5, fontWeight: 700, cursor: 'pointer'}}
+              >
+                ลบทิ้งเลย (ไม่ย้าย)
+              </button>
+              {(pendingDeleteScene.moveNarration || pendingDeleteScene.moveKeyword) && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    executeRemoveScene(pendingDeleteScene.index, {
+                      moveNarration: pendingDeleteScene.moveNarration,
+                      moveKeyword: pendingDeleteScene.moveKeyword,
+                    })
+                  }
+                  style={{background: '#22C55E', color: '#07090E', border: 'none', borderRadius: 6, padding: '8px 16px', fontSize: 12.5, fontWeight: 800, cursor: 'pointer'}}
+                >
+                  ย้ายไป SCENE {pendingDeleteScene.neighborId} &amp; ลบฉากนี้
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
