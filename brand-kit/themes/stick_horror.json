@@ -1,0 +1,53 @@
+{
+  "theme_id": "stick_horror",
+  "name": "Gritty Stick Ghost Storytelling (เรื่องผีตัว Stick)",
+  "description": "Dark eerie stick-figure horror illustration with round white head, black dot eyes, moody teal fog, and flickering light — non-gore suspense through shadows & cuts.",
+  "style": "gritty_stick_horror",
+  "visual_concept": "Dark Teal Fog + Gritty Stick Character Sheet + Key Video Shots",
+  "palette": {
+    "background": "#0B1418",
+    "surface": "#132026",
+    "ink": "#080D10",
+    "accent_primary": "#B91C1C",
+    "accent_secondary": "#A3B18A",
+    "highlight": "#D9F99D",
+    "main_text": "#F1F5F9",
+    "muted_text": "#94A3B8"
+  },
+  "fonts": {
+    "th": "IBM Plex Sans Thai",
+    "en": "Plus Jakarta Sans",
+    "label": "Courier Prime"
+  },
+  "motion": {
+    "fps": 30,
+    "animation_style": "eerie_slow_zoom_flicker",
+    "poses": ["idle", "explain", "think", "shocked", "happy", "run"],
+    "props": ["question", "lightbulb", "chart", "money"]
+  },
+  "tts": {
+    "th": {"voice": "th-TH-NiwatNeural", "rate": "+0%", "pitch": "+0Hz"},
+    "en": {"voice": "en-US-BrianNeural", "rate": "+0%", "pitch": "+0Hz"}
+  },
+  "default_bgm": "creepy_ambient",
+  "supports_ai_video": true,
+  "prompt_prefix": "Detailed gritty cartoon illustration, dark teal and sickly yellow-green palette with deep red accents, thick fog, dim flickering fluorescent light, heavy shadows, eerie but not scary, no blood, no gore,",
+  "detailed_style_prompt": "Detailed gritty cartoon illustration featuring round-headed stick-figure characters with small black dot eyes, simple expressive mouths, and thin black stick limbs. Dark teal and sickly yellow-green color palette with deep red accents, thick fog, dim flickering fluorescent light, heavy shadows, atmospheric non-gore suspense (no blood, no gore, no embedded text, no watermarks).",
+  "continuity_rule": "Keep the EXACT same round-headed stick-figure character proportions, black dot eyes, outfit, dark teal gritty cartoon linework, and color grading as the Reference Character Sheet and the most recently generated scene above (แนบภาพตัวละครต้นแบบ Ref 3 + ภาพฉากหลัก Ref 2 เพื่อคุมหน้าตาและโทนสีให้เหมือนเดิมทุกซีน).",
+  "negative_prompt": "blood, gore, flat grey background, text, labels, watermark, extra limbs, distorted face, face change, camera shake, fast motion",
+  "character_ref_template": "Character reference sheet of an original cartoon character: a stick-figure [ROLE] with a round white head, small black dot eyes, simple expressive mouth, thin black stick limbs, [2-3 SIGNATURE FEATURES], wearing [OUTFIT]. Front view, side view, back view, plus 4 head close-ups: calm, worried, scared, shocked. Background: dim old teal concrete wall. Detailed gritty cartoon illustration, dark teal and sickly yellow-green palette, thick clean outlines, consistent proportions, no text, no labels, vertical 9:16",
+  "style_presets": {
+    "modern_haunting": {
+      "label_th": "ปัจจุบัน หลอน (Dark Teal + Fog)",
+      "style_block": "Detailed gritty cartoon illustration, dark teal and sickly yellow-green palette with deep red accents, thick fog, dim flickering fluorescent light, heavy shadows, eerie but not scary, no blood, no gore"
+    },
+    "thai_mural": {
+      "label_th": "อดีต ไทยโบราณ (Sepia Temple Mural)",
+      "style_block": "Styled like a faded old Thai temple mural painting, sepia, ochre and muted gold tones, cracked aged paint texture, simple round-headed stick-figure characters, no blood, no gore"
+    },
+    "warm_memory": {
+      "label_th": "ความทรงจำอบอุ่น (Warm Sepia Flashback)",
+      "style_block": "Same detailed cartoon illustration style, soft warm orange and golden sepia tones, gentle film grain, slightly faded edges like an old memory, no blood, no gore"
+    }
+  }
+}

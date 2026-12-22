@@ -327,10 +327,12 @@ async def run_pipeline(episode_path: Path, lang: str, brand_kit_path: Path) -> N
             if not used_gemini:
                 boundaries = await synthesize_scene(narration, voice, rate, pitch, scene_mp3)
             seg = AudioSegment.from_file(scene_mp3, format="mp3")
+            if len(seg) > 250:
+                seg = seg.fade_out(120)
             speech_ms = len(seg)
 
             is_last = idx == len(scenes) - 1
-            pause_ms = int(scene.get("pause_after_ms", 650 if is_last else 360))
+            pause_ms = int(scene.get("pause_after_ms", 1000 if is_last else 360))
             scene_start_ms = cursor_ms
             scene_duration_ms = speech_ms + pause_ms
 

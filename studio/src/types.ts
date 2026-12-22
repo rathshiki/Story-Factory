@@ -2,6 +2,7 @@ export type ThemeId =
   | 'mystery_25d'
   | 'kid_doodle'
   | 'stick_figure'
+  | 'stick_horror'
   | 'realistic_ai_video'
   | 'manga_bw'
   | 'motion_explainer'
@@ -26,6 +27,8 @@ export interface SceneItem {
   id: number;
   narration: string;
   visual_prompt: string;
+  negative_prompt?: string;
+  style_preset?: string;
   scene_type?: ThemeId;
   character_pose?: CharacterPose;
   prop_icon?: PropIconType;
@@ -113,6 +116,17 @@ export const THEME_PALETTES = {
     accentSecondary: '#2563EB',
     highlight: '#F59E0B',
     muted: '#57534E',
+  },
+  stick_horror: {
+    background: '#0B1418',
+    surface: '#132026',
+    ink: '#080D10',
+    accentPrimary: '#B91C1C',
+    accentSecondary: '#A3B18A',
+    highlight: '#D9F99D',
+    mainText: '#F1F5F9',
+    mutedText: '#94A3B8',
+    secondaryGlow: 'rgba(163, 177, 138, 0.08)',
   },
   realistic_ai_video: {
     background: '#080A0F',

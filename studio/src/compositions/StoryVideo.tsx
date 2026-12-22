@@ -8,6 +8,7 @@ import {MangaBWScene} from '../components/MangaBWScene';
 import {MotionExplainerScene} from '../components/MotionExplainerScene';
 import {RealisticVideoScene} from '../components/RealisticVideoScene';
 import {StickFigureScene} from '../components/StickFigureScene';
+import {StickHorrorScene} from '../components/StickHorrorScene';
 import {SubtitleBar} from '../components/SubtitleBar';
 import {EpisodeProps, THEME_PALETTES, ThemeId} from '../types';
 
@@ -23,7 +24,9 @@ export const StoryVideo: React.FC<EpisodeProps> = (props) => {
       ? THEME_PALETTES.kid_doodle.background
       : episodeTheme === 'stick_figure'
         ? THEME_PALETTES.stick_figure.background
-        : episodeTheme === 'realistic_ai_video'
+        : episodeTheme === 'stick_horror'
+          ? THEME_PALETTES.stick_horror.background
+          : episodeTheme === 'realistic_ai_video'
           ? THEME_PALETTES.realistic_ai_video.background
           : episodeTheme === 'manga_bw'
             ? THEME_PALETTES.manga_bw.background
@@ -76,6 +79,15 @@ export const StoryVideo: React.FC<EpisodeProps> = (props) => {
               />
             ) : sceneTheme === 'stick_figure' ? (
               <StickFigureScene
+                scene={scene}
+                sceneIndex={idx}
+                totalScenes={scenes.length}
+                lang={props.lang}
+                isVertical={isVertical}
+                durationInFrames={durationFrames}
+              />
+            ) : sceneTheme === 'stick_horror' ? (
+              <StickHorrorScene
                 scene={scene}
                 sceneIndex={idx}
                 totalScenes={scenes.length}

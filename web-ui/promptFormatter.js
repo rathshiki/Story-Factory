@@ -24,6 +24,7 @@ export function formatThemedVisualPrompt({
   sceneId = 1,
   sceneIndex = 0,
   totalScenes = 0,
+  stylePreset = '',
 }) {
   const effectiveId = theme?.theme_id || themeId || 'mystery_25d';
   const themeName = theme?.name || effectiveId;
@@ -32,7 +33,13 @@ export function formatThemedVisualPrompt({
     ? 'cinematic AI motion video clip'
     : '2D/illustrated scene visual for a cohesive motion video';
 
+  const presetBlock =
+    stylePreset && theme?.style_presets?.[stylePreset]?.style_block
+      ? theme.style_presets[stylePreset].style_block
+      : '';
+
   const styleDetail =
+    presetBlock ||
     theme?.detailed_style_prompt ||
     theme?.prompt_prefix ||
     theme?.description ||
@@ -86,6 +93,7 @@ export function applyThemePromptsToScript(script, themesList, overrideThemeId) {
         sceneId: sc.id ?? idx + 1,
         sceneIndex: idx,
         totalScenes: total,
+        stylePreset: sc.style_preset || '',
       }),
     };
   });

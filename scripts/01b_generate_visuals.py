@@ -454,6 +454,39 @@ def prepare_comfyui_custom_workflow(
     return wf
 
 
+def build_scene_negative_prompt(
+    theme_cfg: dict[str, Any],
+    scene: dict[str, Any],
+    is_video: bool = False,
+) -> str:
+    """Merge base quality negatives, theme negatives, scene-level exclusions, and video anti-morphing."""
+    parts = [
+        "text, watermark, signature, blurry, low quality, distorted, deformed, ugly",
+        str(theme_cfg.get("negative_prompt") or "").strip(),
+        str(scene.get("negative_prompt") or "").strip(),
+    ]
+    if is_video:
+        parts.append("camera shake, fast motion, face change, extra limbs, distorted text")
+    seen: list[str] = []
+    for chunk in parts:
+        for token in chunk.split(","):
+            t = token.strip()
+            if t and t.lower() not in {x.lower() for x in seen}:
+                seen.append(t)
+    return ", ".join(seen)
+
+
+def resolve_scene_style_prefix(theme_cfg: dict[str, Any], scene: dict[str, Any], fallback_prefix: str = "") -> str:
+    preset_key = str(scene.get("style_preset") or "").strip()
+    presets = theme_cfg.get("style_presets") or {}
+    if preset_key and isinstance(presets, dict) and isinstance(presets.get(preset_key), dict):
+        block = str(presets[preset_key].get("style_block") or "").strip()
+        if block:
+            return re.sub(r"[\u0E00-\u0E7F]+", "", block).strip()
+    raw = str(theme_cfg.get("prompt_prefix") or fallback_prefix or "").strip()
+    return re.sub(r"[\u0E00-\u0E7F]+", "", raw).strip()
+
+
 def generate_comfyui_media(
     prompt: str,
     is_video: bool,
@@ -463,6 +496,7 @@ def generate_comfyui_media(
     comfy_caps: dict[str, Any],
     checkpoint: str = "",
     custom_workflow_path: Path | None = None,
+    negative_prompt_override: str = "",
 ) -> bool:
     """Queue a prompt on Pinokio > ComfyUI and download the resulting image or video."""
     if not comfy_caps.get("online"):
@@ -479,7 +513,9 @@ def generate_comfyui_media(
     else:
         width, height = (512, 896) if aspect == "9x16" else (896, 512)
 
-    negative_prompt = "text, watermark, signature, blurry, low quality, distorted, deformed, ugly"
+    negative_prompt = negative_prompt_override.strip() or (
+        "text, watermark, signature, blurry, low quality, distorted, deformed, ugly"
+    )
     seed = random.randint(1, 2_147_483_647)
 
     try:
@@ -757,19 +793,52 @@ def write_visual_prompts_md(
     theme_cfg: dict[str, Any],
     scenes: list[dict[str, Any]],
     root_dir: Path,
+    primary_ep: dict[str, Any] | None = None,
 ) -> Path:
+    char_ref_prompt = str(
+        (primary_ep or {}).get("character_sheet_prompt")
+        or theme_cfg.get("character_ref_template")
+        or f"Character reference sheet of main character in {theme_cfg.get('name', theme_id)} style, front/side/back views + 4 facial expressions, textured moody backdrop (NO flat grey background), consistent proportions, no text, no labels"
+    ).strip()
+
     lines = [
-        f"# Visual Prompts & Hybrid Drop-In Guide — `{ep_id}`",
+        f"# Visual Prompts, Character Ref & Hybrid Drop-In Guide — `{ep_id}`",
         "",
         f"- **Episode Theme:** `{theme_id}` ({theme_cfg.get('name', theme_id)})",
         f"- **Clips Drop-In Folder:** `output/{ep_id}/clips/scene_XX.mp4`",
         f"- **Images Drop-In Folder:** `output/{ep_id}/images/scene_XX.png`",
+        f"- **Character Ref Image (Optional):** `output/{ep_id}/images/char_ref.png`",
         "",
         "> Place custom `.mp4` clips or `.png` images in the folders above and re-run `python scripts/01b_generate_visuals.py --dir output/{ep_id} --mode hybrid` (existing files are never overwritten).",
         "",
+        "## Master Character Reference Sheet (Prompt 3)",
+        "- สร้างภาพตัวละครต้นแบบก่อน 1 ภาพต่อตัว เพื่อคุมหน้าตาและชุดให้ตรงกันทั้งเรื่อง (**ห้ามใช้พื้นหลังเทาเรียบ**):",
+        f"```text\n{char_ref_prompt}\n```",
+        "",
+        "## Reference Attachment Table (Ref 1 สไตล์ • Ref 2 สถานที่ • Ref 3 ตัวละคร)",
+        "| Scene | File | Ref 1 (Style) | Ref 2 (Location) | Ref 3 (Character) | Style Preset |",
+        "| --- | --- | --- | --- | --- | --- |",
     ]
 
     total_scenes = len(scenes)
+    no_char_kw = ("clock", "door", "sign", "paper", "notice", "logbook", "close-up of", "wall", "letter", "key", "building", "นาฬิกา", "ประตู", "ป้าย", "กระดาษ")
+    for idx, sc in enumerate(scenes, start=1):
+        sid = int(sc.get("id", idx))
+        effective_type = sc.get("scene_type") or theme_id
+        needs_video = effective_type == "realistic_ai_video"
+        target_file = f"clips/scene_{sid:02d}.mp4" if needs_video else f"images/scene_{sid:02d}.png"
+        prompt_lower = str(sc.get("visual_prompt", "")).lower()
+        has_character = not any(tok in prompt_lower for tok in no_char_kw if tok in prompt_lower) or any(
+            tok in prompt_lower for tok in ("character", "man", "woman", "guard", "ghost", "figure", "person", "kid", "villain", "monk")
+        )
+        ref1 = "S01 (Master Style)" if idx > 1 else "Style Choice"
+        ref2 = "S01 / Same Location" if idx > 1 else "None (Anchor)"
+        ref3 = "char_ref.png" if has_character else "None (Prop/Env)"
+        preset_lbl = sc.get("style_preset") or "default"
+        lines.append(f"| S{sid:02d} | `{target_file}` | {ref1} | {ref2} | {ref3} | `{preset_lbl}` |")
+
+    lines.append("")
+
     for idx, sc in enumerate(scenes, start=1):
         sid = int(sc.get("id", idx))
         effective_type = sc.get("scene_type") or theme_id
@@ -784,15 +853,22 @@ def write_visual_prompts_md(
             idx - 1,
             total_scenes,
         )
+        neg_prompt = build_scene_negative_prompt(eff_cfg, sc, is_video=needs_video)
+        motion_hint = (
+            f"3-second video. Subtle ambient atmospheric motion matching S{sid:02d}, "
+            "character face and proportions stay consistent, slow steady push-in camera, same art style, no morphing."
+        )
         target_file = f"clips/scene_{sid:02d}.mp4" if needs_video else f"images/scene_{sid:02d}.png"
         lines.extend(
             [
                 f"## Scene {sid:02d} (`{effective_type}`)",
                 f"- **Target Drop-in File:** `{target_file}`",
                 f"- **Narration:** {sc.get('narration', '')}",
-                f"- **Character Pose (Stick Figure):** `{sc.get('character_pose', 'explain')}`",
+                f"- **Character Pose:** `{sc.get('character_pose', 'explain')}` | **Style Preset:** `{sc.get('style_preset', 'default')}`",
                 f"- **Prompt (Ready for Gemini / Manual Gen):**",
                 f"```text\n{full_prompt}\n```",
+                f"- **Negative Prompt:** `{neg_prompt}`",
+                f"- **Image-to-Video Motion Prompt (Prompt 7):** `{motion_hint}`",
                 "",
             ]
         )
@@ -872,7 +948,7 @@ def process_episode(
     studio_assets_dir.mkdir(parents=True, exist_ok=True)
 
     scenes = primary_ep.get("scenes", [])
-    prompts_md = write_visual_prompts_md(ep_dir, ep_id, theme_id, theme_cfg, scenes, root_dir)
+    prompts_md = write_visual_prompts_md(ep_dir, ep_id, theme_id, theme_cfg, scenes, root_dir, primary_ep=primary_ep)
     print(f"Wrote visual prompt guide: {prompts_md} (tier={effective_tier or mode})")
 
     prefix = theme_cfg.get("prompt_prefix", "").strip()
@@ -888,7 +964,9 @@ def process_episode(
         sid = int(sc.get("id", idx))
         effective_type = sc.get("scene_type") or theme_id
         eff_cfg = theme_cfg if effective_type == theme_id else (load_theme_config(root_dir, effective_type) or theme_cfg)
-        eff_prefix = re.sub(r"[\u0E00-\u0E7F]+", "", str(eff_cfg.get("prompt_prefix", prefix))).strip()
+        eff_prefix = resolve_scene_style_prefix(eff_cfg, sc, prefix)
+        neg_prompt_vid = build_scene_negative_prompt(eff_cfg, sc, is_video=True)
+        neg_prompt_img = build_scene_negative_prompt(eff_cfg, sc, is_video=False)
         raw_core = extract_core_scene_prompt(sc.get("visual_prompt", ""))
         en_core = extract_core_scene_prompt(en_scenes_by_id.get(sid, {}).get("visual_prompt", ""))
         core_visual_prompt = ensure_english_generation_prompt(
@@ -911,7 +989,7 @@ def process_episode(
             wants_video = True
             wants_image = False
         elif effective_tier == "hybrid_ai_video":
-            wants_video = idx == 1 or idx == climax_idx or effective_type == "realistic_ai_video"
+            wants_video = idx == 1 or idx == climax_idx or idx == total_scenes or effective_type == "realistic_ai_video"
             wants_image = not wants_video
         elif effective_tier == "smart_ai_images":
             wants_video = False
@@ -921,6 +999,7 @@ def process_episode(
             wants_image = effective_type in (
                 "mystery_25d",
                 "kid_doodle",
+                "stick_horror",
                 "realistic_ai_video",
                 "manga_bw",
                 "motion_explainer",
@@ -947,6 +1026,7 @@ def process_episode(
                     comfy_caps,
                     comfyui_checkpoint,
                     comfyui_wf_path,
+                    negative_prompt_override=neg_prompt_vid,
                 )
             # Cost-aware order when paid provider is allowed: fal.ai Kling (~$0.056/s) before Veo 2 (~$0.35-0.50/s)
             if not ok and allow_paid_apis and (provider in ("auto", "fal")) and fal_key:
@@ -991,6 +1071,7 @@ def process_episode(
                         comfy_caps,
                         comfyui_checkpoint,
                         comfyui_wf_path,
+                        negative_prompt_override=neg_prompt_img,
                     )
                 if not ok and allow_paid_apis and (provider in ("auto", "fal")) and fal_key:
                     ok = generate_fal_media(prompt, False, aspect, target_img, fal_key)

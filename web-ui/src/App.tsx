@@ -63,6 +63,9 @@ interface ThemeConfig {
   prompt_prefix?: string;
   detailed_style_prompt?: string;
   continuity_rule?: string;
+  negative_prompt?: string;
+  character_ref_template?: string;
+  style_presets?: Record<string, {label_th: string; style_block: string}>;
 }
 
 interface BudgetTierConfig {
@@ -77,6 +80,8 @@ interface Scene {
   id: number;
   narration: string;
   visual_prompt: string;
+  negative_prompt?: string;
+  style_preset?: string;
   scene_type?: string;
   character_pose?: string;
   prop_icon?: string;
@@ -111,6 +116,13 @@ const SFX_KEYS = ['impact_sub', 'pin_drop', 'paper_rustle', 'camera_flash', 'clo
 const CAM_KEYS = ['zoom_slow_in', 'pan_right_tilt', 'zoom_out_reveal'];
 const POSE_KEYS = ['idle', 'explain', 'think', 'shocked', 'happy', 'run'];
 const PROP_KEYS = ['', 'lightbulb', 'money', 'question', 'chart'];
+const NEGATIVE_QUICK_TAGS = [
+  {label: '+ No Head', token: 'head, face, hat, round head'},
+  {label: '+ Back View', token: 'face, reflection, turning head'},
+  {label: '+ No Amulet', token: 'amulet, necklace, chain, pendant'},
+  {label: '+ No Blood/Gore', token: 'blood, gore'},
+  {label: '+ Anti-Morph Video', token: 'camera shake, fast motion, face change, extra limbs'},
+];
 
 export const App: React.FC = () => {
   const [themes, setThemes] = useState<ThemeConfig[]>([]);
@@ -850,6 +862,22 @@ export const App: React.FC = () => {
     if (!currentScript) return;
     const nextScenes = currentScript.scenes.map((sc, i) => (i === index ? {...sc, ...patch} : sc));
     setCurrentScript({...currentScript, scenes: nextScenes});
+  };
+
+  const appendNegativeTag = (index: number, tagsCsv: string) => {
+    if (!currentScript) return;
+    const cur = String(currentScript.scenes[index]?.negative_prompt || '')
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
+    const seen = new Set(cur.map((t) => t.toLowerCase()));
+    for (const tok of tagsCsv.split(',').map((t) => t.trim()).filter(Boolean)) {
+      if (!seen.has(tok.toLowerCase())) {
+        cur.push(tok);
+        seen.add(tok.toLowerCase());
+      }
+    }
+    updateScene(index, {negative_prompt: cur.join(', ')});
   };
 
   const addScene = () => {
@@ -1661,8 +1689,10 @@ export const App: React.FC = () => {
                 onChange={(e) => setSceneCount(Number(e.target.value))}
                 style={{background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 5, padding: '4px 8px', fontSize: 12}}
               >
-                {[5, 6, 7, 8].map((n) => (
-                  <option key={n} value={n}>{n} scenes (~{n * 7}s)</option>
+                {[5, 6, 7, 8, 10, 12, 15].map((n) => (
+                  <option key={n} value={n}>
+                    {n} scenes ({n >= 12 ? `~${Math.round(n * 4.5)}s fast-cut` : `~${n * 7}s`})
+                  </option>
                 ))}
               </select>
             </div>
@@ -2068,6 +2098,34 @@ export const App: React.FC = () => {
                           {POSE_KEYS.map((p) => <option key={p} value={p}>Pose: {p}</option>)}
                         </select>
 
+                        {(activeTheme?.style_presets || selectedThemeId === 'stick_horror' || sc.style_preset) && (
+                          <select
+                            title="Style Block Preset (ปัจจุบันหลอน / ไทยโบราณ / ความทรงจำอบอุ่น)"
+                            value={sc.style_preset || ''}
+                            onChange={(e) => {
+                              const nextPreset = e.target.value || undefined;
+                              const effThemeId = sc.scene_type || selectedThemeId;
+                              const themeObj = themes.find((t) => t.theme_id === effThemeId);
+                              const formattedPrompt = formatThemedVisualPrompt({
+                                rawPrompt: sc.visual_prompt,
+                                theme: themeObj,
+                                themeId: effThemeId,
+                                sceneId: sc.id,
+                                sceneIndex: idx,
+                                totalScenes: currentScript.scenes.length,
+                                stylePreset: nextPreset || '',
+                              });
+                              updateScene(idx, {style_preset: nextPreset, visual_prompt: formattedPrompt});
+                            }}
+                            style={{background: '#131822', color: '#D9F99D', border: '1px solid #2A354A', borderRadius: 4, padding: '4px 8px', fontSize: 12}}
+                          >
+                            <option value="">Style: Default</option>
+                            <option value="modern_haunting">ปัจจุบัน หลอน (Dark Teal)</option>
+                            <option value="thai_mural">อดีต ไทยโบราณ (Sepia Mural)</option>
+                            <option value="warm_memory">ความทรงจำอบอุ่น (Warm Memory)</option>
+                          </select>
+                        )}
+
                         <select
                           title="Prop Icon (Stick Figure)"
                           value={sc.prop_icon || ''}
@@ -2143,6 +2201,29 @@ export const App: React.FC = () => {
                           placeholder="Describe scene visuals or AI video motion..."
                           style={{width: '100%', boxSizing: 'border-box', background: '#07090E', color: '#C8BFA7', border: '1px solid #242E42', borderRadius: 6, padding: '7px 9px', fontSize: 12, lineHeight: 1.45, fontFamily: 'inherit'}}
                         />
+                        <div style={{marginTop: 6, display: 'flex', flexDirection: 'column', gap: 5}}>
+                          <div style={{display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap'}}>
+                            <span style={{fontSize: 11, color: '#9BA3B4'}}>Negative Prompt:</span>
+                            <input
+                              value={sc.negative_prompt || ''}
+                              onChange={(e) => updateScene(idx, {negative_prompt: e.target.value})}
+                              placeholder="Optional exclusions (e.g. head, face, blood, gore, amulet...)"
+                              style={{flex: '1 1 240px', background: '#07090E', color: '#FCA5A5', border: '1px solid #2A354A', borderRadius: 5, padding: '4px 8px', fontSize: 11.5}}
+                            />
+                          </div>
+                          <div style={{display: 'flex', gap: 5, flexWrap: 'wrap'}}>
+                            {NEGATIVE_QUICK_TAGS.map((tag) => (
+                              <button
+                                key={tag.label}
+                                type="button"
+                                onClick={() => appendNegativeTag(idx, tag.token)}
+                                style={{background: '#181E2B', color: '#CBD5E1', border: '1px solid #2A354A', borderRadius: 99, padding: '2px 8px', fontSize: 10.5, cursor: 'pointer'}}
+                              >
+                                {tag.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
                       </div>
 
                       <label

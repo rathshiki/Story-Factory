@@ -66,6 +66,61 @@ export const CoverStill: React.FC<EpisodeProps> = (props) => {
     );
   }
 
+  // --- Theme 3b: Gritty Stick Horror Cover ---
+  if (themeId === 'stick_horror') {
+    const P = THEME_PALETTES.stick_horror;
+    return (
+      <div style={{width, height, backgroundColor: P.background, position: 'relative', overflow: 'hidden'}}>
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background: 'radial-gradient(circle at 68% 45%, #1A3A3A 0%, #0B1418 60%, #05080A 100%)',
+          }}
+        />
+        <svg width={width} height={height} style={{position: 'absolute', inset: 0}}>
+          <g transform={`translate(${isVertical ? 540 : 1460}, ${isVertical ? 500 : 540}) scale(${isVertical ? 1.85 : 1.9})`}>
+            <line x1={0} y1={-105} x2={0} y2={15} stroke="#070B0E" strokeWidth={13} strokeLinecap="round" />
+            <path d="M 0 -82 Q -36 -40 -52 12" fill="none" stroke="#070B0E" strokeWidth={11} strokeLinecap="round" />
+            <path d="M 0 -82 Q 36 -40 52 12" fill="none" stroke="#070B0E" strokeWidth={11} strokeLinecap="round" />
+            <line x1={0} y1={15} x2={-28} y2={125} stroke="#070B0E" strokeWidth={12} strokeLinecap="round" />
+            <line x1={0} y1={15} x2={28} y2={125} stroke="#070B0E" strokeWidth={12} strokeLinecap="round" />
+            <circle cx={0} cy={-148} r={42} fill="#E2E8F0" stroke="#070B0E" strokeWidth={9} />
+            <circle cx={-13} cy={-152} r={5} fill="#070B0E" />
+            <circle cx={13} cy={-152} r={5} fill="#070B0E" />
+            <circle cx={0} cy={-148} r={66} fill="none" stroke={P.accentPrimary} strokeWidth={4} strokeDasharray="10 8" opacity={0.75} />
+          </g>
+        </svg>
+
+        <div
+          style={{
+            position: 'absolute',
+            left: isVertical ? 72 : 94,
+            right: isVertical ? 72 : 760,
+            bottom: isVertical ? 135 : undefined,
+            top: isVertical ? undefined : '50%',
+            transform: isVertical ? undefined : 'translateY(-50%)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            gap: 22,
+          }}
+        >
+          <div style={{backgroundColor: P.accentPrimary, color: '#FFF', fontFamily: FONTS.label, fontWeight: 700, fontSize: isVertical ? 28 : 24, padding: '10px 22px', borderRadius: 6}}>
+            {cover.topic_badge}
+          </div>
+          <div style={{fontFamily: props.lang === 'th' ? FONTS.th : FONTS.en, fontSize: isVertical ? 78 : 78, fontWeight: 800, lineHeight: 1.18, color: P.mainText}}>
+            {cover.title}
+          </div>
+          <div style={{width: 150, height: 6, backgroundColor: P.highlight}} />
+          <div style={{fontFamily: props.lang === 'th' ? FONTS.th : FONTS.en, fontSize: isVertical ? 36 : 32, fontWeight: 600, color: P.accentSecondary}}>
+            {cover.subtitle}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // --- Theme 3: Stick Figure Cover ---
   if (themeId === 'stick_figure') {
     const P = THEME_PALETTES.stick_figure;

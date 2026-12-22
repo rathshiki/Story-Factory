@@ -160,13 +160,16 @@ Story Structure & Humanizer Rules:
 - Scene ${Math.max(4, sceneCount - 1)}: Surprising twist or contradiction.
 - Scene ${sceneCount}: Lingering cliffhanger question that makes viewers want to comment.
 - Humanizer Narration Tone (VERY IMPORTANT): Write like a real charismatic Thai/English YouTube storyteller speaking out loud—short, natural conversational clauses, zero robotic AI clichés ("ในค่ำคืนอันเงียบสงบ", "ยังคงเป็นปริศนาจนถึงทุกวันนี้", "ท่ามกลางความมืดมิด").
-- Also provide 3 clickable A/B test titles ("ab_titles") and an alternative B-variant cover ("cover_b") for YouTube Test & Compare!
-- Visual Continuity: Keep recurring characters, outfits, props, and environment details consistent across all scenes' "visual_prompt" fields so they look like one continuous video.
+- Thai TTS Pronunciation & Pacing Rules: Write numbers/room numbers in narration as Thai spoken words (e.g. "สามศูนย์สี่" instead of "304") so TTS reads them naturally; use "..." where a beat/pause is needed; end sentences cleanly with "." and avoid clipped high-tone endings ("ครับ"/"รับ") on eerie/suspenseful lines.
+- Visual Safety & Horror Storytelling Rules: Zero blood or gore—convey suspense via shadows, flickering light, silhouettes, and framing cuts. When inspired by folk legends/ghost stories, include framing like "อ้างอิงจากตำนานที่เล่าขาน…" and avoid naming real private haunted addresses.
+- Also provide 3 clickable A/B test titles ("ab_titles"), an alternative B-variant cover ("cover_b"), and a reusable "character_sheet_prompt" (English reference sheet description for the main character on a non-flat moody backdrop).
+- Visual Continuity & Negative Prompt: Keep recurring character appearance, outfits, props, and environment consistent across all scenes' "visual_prompt" fields (pure English visual description). When a scene depicts a headless figure, back view, or specific exclusion, fill optional "negative_prompt" (e.g. "face, reflection, turning head" or "head, face, hat").${themeId === 'stick_horror' ? '\n- For stick_horror flashbacks, you may set "style_preset" per scene to "modern_haunting" (default), "thai_mural" (ancient Thai temple mural sepia/ochre), or "warm_memory" (warm golden flashback).' : ''}
 
 Return ONLY valid JSON matching this exact structure (no extra commentary):
 {
   "th": {
     "title": "Thai episode title",
+    "character_sheet_prompt": "English Character Reference Sheet prompt (round white head / consistent design on textured moody backdrop, no flat grey background, front/side/back views + 4 expressions, vertical 9:16)",
     "ab_titles": [
       "Title Option A (Main)",
       "Title Option B (Curiosity / Number)",
@@ -186,6 +189,8 @@ Return ONLY valid JSON matching this exact structure (no extra commentary):
         "id": 1,
         "narration": "Gripping Thai voiceover for scene 1",
         "visual_prompt": "Detailed English visual prompt suitable for ${themeId}",
+        "negative_prompt": "Optional things to exclude in this shot, e.g. blood, gore, face, turning head",
+        "style_preset": "modern_haunting",
         "character_pose": "explain",
         "prop_icon": "question",
         "camera_movement": "zoom_slow_in",
@@ -215,6 +220,8 @@ Return ONLY valid JSON matching this exact structure (no extra commentary):
         "id": 1,
         "narration": "Gripping English voiceover for scene 1",
         "visual_prompt": "Detailed English visual prompt suitable for ${themeId}",
+        "negative_prompt": "Optional exclusion tags, e.g. blood, gore, face, turning head",
+        "style_preset": "modern_haunting",
         "character_pose": "explain",
         "prop_icon": "question",
         "camera_movement": "zoom_slow_in",
@@ -295,6 +302,8 @@ function normalizeEpisodeLang(rawEp, {episodeId, themeId, lang, fallbackTitle}) 
       id,
       narration: String(sc.narration || '').trim(),
       visual_prompt: String(sc.visual_prompt || '').trim(),
+      ...(sc.negative_prompt ? {negative_prompt: String(sc.negative_prompt).trim()} : {}),
+      ...(sc.style_preset ? {style_preset: String(sc.style_preset).trim()} : {}),
       ...(sc.scene_type ? {scene_type: sc.scene_type} : {}),
       character_pose: pose,
       prop_icon: prop,
@@ -313,9 +322,16 @@ function normalizeEpisodeLang(rawEp, {episodeId, themeId, lang, fallbackTitle}) 
     episode_id: episodeId,
     theme_id: rawEp?.theme_id || themeId,
     title,
+    ...(rawEp?.character_sheet_prompt ? {character_sheet_prompt: String(rawEp.character_sheet_prompt).trim()} : {}),
     ...(Array.isArray(rawEp?.ab_titles) && rawEp.ab_titles.length > 0 ? {ab_titles: rawEp.ab_titles} : {}),
     ...(rawEp?.cover_b && typeof rawEp.cover_b === 'object' ? {cover_b: rawEp.cover_b} : {}),
-    bgm: rawEp?.bgm || (themeId === 'realistic_ai_video' || themeId === 'manga_bw' ? 'dramatic_climax' : 'investigation_loop'),
+    bgm:
+      rawEp?.bgm ||
+      (themeId === 'stick_horror'
+        ? 'creepy_ambient'
+        : themeId === 'realistic_ai_video' || themeId === 'manga_bw'
+          ? 'dramatic_climax'
+          : 'investigation_loop'),
     cover: {
       title: rawEp?.cover?.title || title,
       subtitle: rawEp?.cover?.subtitle || '',

@@ -49,8 +49,8 @@ export const RealisticVideoScene: React.FC<RealisticVideoSceneProps> = ({
 
   if (scene.video_duration_ms && scene.video_duration_ms > 500 && scene.video_duration_ms < sceneMs) {
     const ratio = scene.video_duration_ms / sceneMs;
-    if (ratio >= 0.65) {
-      playbackRate = Math.max(0.65, Number(ratio.toFixed(3)));
+    if (ratio >= 0.8) {
+      playbackRate = Math.max(0.8, Number(ratio.toFixed(3)));
     } else {
       shouldLoop = true;
       loopFrames = Math.max(15, Math.floor((scene.video_duration_ms / 1000) * fps));

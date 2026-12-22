@@ -129,8 +129,16 @@ export const SubtitleBar: React.FC<SubtitleBarProps> = ({
               borderRadius: 2,
               boxShadow: `7px 7px 0px ${THEME_PALETTES.manga_bw.ink}`,
             }
-          : themeId === 'motion_explainer'
+          : themeId === 'stick_horror'
             ? {
+                background: 'rgba(11, 20, 24, 0.92)',
+                border: `1.5px solid ${THEME_PALETTES.stick_horror.accentSecondary}`,
+                borderLeft: `6px solid ${THEME_PALETTES.stick_horror.accentPrimary}`,
+                borderRadius: 10,
+                boxShadow: '0 14px 36px rgba(0, 0, 0, 0.8)',
+              }
+            : themeId === 'motion_explainer'
+              ? {
                 background: 'rgba(18, 22, 30, 0.94)',
                 border: `2px solid ${THEME_PALETTES.motion_explainer.yellow}`,
                 borderRadius: 12,
@@ -165,8 +173,10 @@ export const SubtitleBar: React.FC<SubtitleBarProps> = ({
       : BRAND_PALETTE.mainText;
 
   const activeWordColor =
-    themeId === 'motion_explainer'
-      ? THEME_PALETTES.motion_explainer.yellow
+    themeId === 'stick_horror'
+      ? THEME_PALETTES.stick_horror.highlight
+      : themeId === 'motion_explainer'
+          ? THEME_PALETTES.motion_explainer.yellow
       : themeId === 'comic_meme'
         ? THEME_PALETTES.comic_meme.yellow
         : themeId === 'kid_doodle'

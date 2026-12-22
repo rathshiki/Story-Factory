@@ -32,6 +32,8 @@ Read `brand-kit/brand_kit.json` and the selected theme JSON in `brand-kit/themes
    - **Style:** Expressive 2D cartoon meme sketch with big-eyed reactions, jump-cut punch-ins, squash-and-stretch bounce, chaotic pastel-red mood shifts, and white-outlined pop captions (`ComicMemeScene.tsx`).
 8. **`history_map` (`brand-kit/themes/history_map.json`)**
    - **Style:** Vintage parchment & muted-blue historical cartography (`#DFD3B6`, `#9BB3BF`, `#F4EFE2`, `#C93B2B`) with year/month HUD card (`map_year`, `map_month`, `map_badge`), top-right mini-map inset, animated troop movement arrows (`map_mode`: `siege` | `route` | `comparison` | `cta`), and city pins (`HistoryMapScene.tsx`).
+9. **`stick_horror` (`brand-kit/themes/stick_horror.json`)**
+   - **Style:** Dark eerie gritty cartoon stick-figure ghost storytelling (`#0B1418` teal darkness, `#B91C1C` deep red, `#D9F99D` sickly glow) with round white head + black dot eyes, non-gore shadow suspense, 3 selectable `style_presets` (`modern_haunting`, `thai_mural`, `warm_memory`), scene `negative_prompt` support, and `105% -> 115%` eerie zoom (`StickHorrorScene.tsx`).
 
 ### Mixing Realistic AI Video Into Any Theme
 You can set an episode-wide `theme_id` (e.g., `"mystery_25d"`) and override individual scenes using `"scene_type": "realistic_ai_video"` with `"video_src": "assets/<ep_id>/scene_XX.mp4"` (or drop `scene_XX.mp4` into `output/<ep_id>/clips/`). Remotion's `StoryVideo` router switches scene components per sequence automatically.
@@ -39,7 +41,7 @@ You can set an episode-wide `theme_id` (e.g., `"mystery_25d"`) and override indi
 ---
 
 ## Phase 1: Topic & Theme Selection
-- Confirm the target `theme_id` (`mystery_25d`, `kid_doodle`, `stick_figure`, `realistic_ai_video`, `manga_bw`, `motion_explainer`, `comic_meme`, or `history_map`) and whether any scenes should mix `scene_type: "realistic_ai_video"`.
+- Confirm the target `theme_id` (`mystery_25d`, `kid_doodle`, `stick_figure`, `stick_horror`, `realistic_ai_video`, `manga_bw`, `motion_explainer`, `comic_meme`, or `history_map`) and whether any scenes should mix `scene_type: "realistic_ai_video"`.
 - If the user did not provide a topic, search the web for **5 intriguing topics** tailored to the chosen theme, present each with a catchy Hook (TH & EN), and ask the user to pick one.
 
 ---
