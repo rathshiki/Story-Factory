@@ -112,6 +112,7 @@ interface EpisodeSummary {
   files: string[];
 }
 
+const APP_VERSION = 'v2.2.0';
 const SFX_KEYS = ['impact_sub', 'pin_drop', 'paper_rustle', 'camera_flash', 'clock_tick', 'whoosh_dark'];
 const CAM_KEYS = ['zoom_slow_in', 'pan_right_tilt', 'zoom_out_reveal'];
 const POSE_KEYS = ['idle', 'explain', 'think', 'shocked', 'happy', 'run'];
@@ -1004,9 +1005,25 @@ export const App: React.FC = () => {
           <div style={{fontSize: 12, letterSpacing: '0.16em', color: '#D49E35', fontWeight: 700}}>
             MULTI-THEME VIDEO PRODUCTION STUDIO
           </div>
-          <h1 style={{margin: '4px 0 0', fontSize: 26}}>Story Video Factory Dashboard</h1>
+          <div style={{display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 4}}>
+            <h1 style={{margin: 0, fontSize: 26}}>Story Video Factory Dashboard</h1>
+            <span
+              style={{
+                background: 'rgba(212, 158, 53, 0.16)',
+                color: '#FACC15',
+                border: '1px solid #D49E35',
+                borderRadius: 99,
+                padding: '3px 10px',
+                fontSize: 12,
+                fontWeight: 800,
+                letterSpacing: '0.04em',
+              }}
+            >
+              {APP_VERSION}
+            </span>
+          </div>
         </div>
-        <div style={{display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap'}}>
+        <div style={{display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap'}}>
           {statusMsg && <span style={{color: '#C8BFA7', fontSize: 13}}>{statusMsg}</span>}
           <button
             onClick={() => setShowApiSettings((v) => !v)}
@@ -1014,28 +1031,14 @@ export const App: React.FC = () => {
               background: showApiSettings ? '#1E283B' : '#131822',
               color: hasGeminiKey ? '#4ADE80' : '#F59E0B',
               border: `1px solid ${hasGeminiKey ? '#22C55E' : '#F59E0B'}`,
-              padding: '10px 14px',
+              padding: '9px 13px',
               borderRadius: 6,
               fontWeight: 700,
               cursor: 'pointer',
+              fontSize: 13,
             }}
           >
-            {hasGeminiKey ? 'API Keys (Saved)' : 'API Keys (Setup)'}
-          </button>
-          <button
-            onClick={handleSyncGdrive}
-            disabled={isSyncingGdrive}
-            title="2-way sync episodes, assets, themes & scripts with Google Drive"
-            style={{background: '#0F172A', color: '#38BDF8', border: '1px solid #38BDF8', padding: '10px 14px', borderRadius: 6, fontWeight: 700, cursor: 'pointer'}}
-          >
-            {isSyncingGdrive ? 'Syncing Drive...' : 'Sync Google Drive'}
-          </button>
-          <button
-            onClick={handleGenerateVisualPrompts}
-            disabled={!activeEpId}
-            style={{background: '#1E283B', color: '#D49E35', border: '1px solid #D49E35', padding: '10px 16px', borderRadius: 6, fontWeight: 700, cursor: 'pointer'}}
-          >
-            Sync Drop-Ins & Prompts
+            {hasGeminiKey ? '0. API Keys (Saved)' : '0. API Keys (Setup)'}
           </button>
           <button
             onClick={handleAutoCreateStoryFromTrends}
@@ -1045,28 +1048,106 @@ export const App: React.FC = () => {
               background: isAutoCreatingStory ? '#1E293B' : 'linear-gradient(135deg, #22C55E 0%, #38BDF8 100%)',
               color: isAutoCreatingStory ? '#94A3B4' : '#07090E',
               border: 'none',
-              padding: '10px 16px',
+              padding: '9px 15px',
               borderRadius: 6,
               fontWeight: 800,
               cursor: isAutoCreatingStory ? 'wait' : 'pointer',
+              fontSize: 13,
             }}
           >
-            {isAutoCreatingStory ? 'Gemini กำลังหาเทรนด์ & สร้างเรื่อง...' : '✨ Gemini Auto หาเรื่อง & สร้างบท'}
+            {isAutoCreatingStory ? '2A. Gemini กำลังหาเทรนด์ & สร้างเรื่อง...' : '2A. ✨ Gemini Auto หาเรื่อง & สร้างบท'}
           </button>
           <button
             onClick={() => handleFindTopics(selectedTopicCategory)}
-            style={{background: '#C92A2A', color: '#FFF', border: 'none', padding: '10px 18px', borderRadius: 6, fontWeight: 700, cursor: 'pointer'}}
+            style={{background: '#C92A2A', color: '#FFF', border: 'none', padding: '9px 15px', borderRadius: 6, fontWeight: 700, cursor: 'pointer', fontSize: 13}}
           >
-            Explore Topics (5 Genres)
+            2B. Explore Topics (ค้นหาหัวข้อ)
+          </button>
+          <button
+            onClick={handleGenerateVisualPrompts}
+            disabled={!activeEpId}
+            title="สร้าง visual_prompts.md + ตาราง Ref และดึงไฟล์ภาพ/คลิปจากโฟลเดอร์ Drop-in"
+            style={{background: '#1E283B', color: '#D49E35', border: '1px solid #D49E35', padding: '9px 14px', borderRadius: 6, fontWeight: 700, cursor: 'pointer', fontSize: 13}}
+          >
+            3B. Sync Drop-Ins &amp; Prompts
+          </button>
+          <button
+            onClick={handleSyncGdrive}
+            disabled={isSyncingGdrive}
+            title="2-way sync episodes, assets, themes & scripts with Google Drive"
+            style={{background: '#0F172A', color: '#38BDF8', border: '1px solid #38BDF8', padding: '9px 13px', borderRadius: 6, fontWeight: 700, cursor: 'pointer', fontSize: 13}}
+          >
+            {isSyncingGdrive ? 'Syncing Drive...' : '5B. Sync Google Drive'}
           </button>
         </div>
       </header>
+
+      {/* Numbered Quick Workflow Bar */}
+      <div
+        style={{
+          display: 'flex',
+          gap: 8,
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          background: '#0F1520',
+          border: '1px solid #1E293B',
+          borderRadius: 10,
+          padding: '10px 14px',
+          marginBottom: 20,
+          fontSize: 12,
+        }}
+      >
+        <span style={{color: '#D49E35', fontWeight: 800, marginRight: 4}}>ลำดับขั้นตอน:</span>
+        {[
+          {num: '0', text: 'ตั้งค่า API/ComfyUI (ครั้งแรก)', accent: '#F59E0B'},
+          {num: '1', text: 'เลือกธีมภาพ (Theme)', accent: '#D49E35'},
+          {num: '2', text: 'หาเรื่อง & สร้างบท (Auto 2A / พิมพ์เอง 2)', accent: '#38BDF8'},
+          {num: '3', text: 'แก้สคริปต์/พรอมต์/ลบฉาก → Save', accent: '#A78BFA'},
+          {num: '4', text: 'เลือกงบ → กด Run Full Pipeline', accent: '#EF4444'},
+          {num: '5', text: 'ตรวจเสียง คลิป & โหลด Publish Pack', accent: '#22C55E'},
+        ].map((step, i, arr) => (
+          <React.Fragment key={step.num}>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                background: '#131A27',
+                border: `1px solid ${step.accent}55`,
+                borderRadius: 99,
+                padding: '4px 10px',
+                color: '#E2E8F0',
+                fontWeight: 600,
+              }}
+            >
+              <span
+                style={{
+                  background: step.accent,
+                  color: '#07090E',
+                  borderRadius: 99,
+                  width: 18,
+                  height: 18,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: 11,
+                  fontWeight: 900,
+                }}
+              >
+                {step.num}
+              </span>
+              {step.text}
+            </span>
+            {i < arr.length - 1 && <span style={{color: '#475569', fontWeight: 700}}>→</span>}
+          </React.Fragment>
+        ))}
+      </div>
 
       {showApiSettings && (
         <section style={{background: '#131822', border: '1px solid #F59E0B', borderRadius: 10, padding: 18, marginBottom: 24}}>
           <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12}}>
             <div>
-              <h2 style={{margin: 0, fontSize: 16, color: '#F59E0B'}}>API Keys & Settings (Remembered in .env)</h2>
+              <h2 style={{margin: 0, fontSize: 16, color: '#F59E0B'}}>0. API Keys &amp; Settings (ตั้งค่าครั้งแรก • จดจำลง .env)</h2>
               <div style={{fontSize: 12, color: '#9BA3B4', marginTop: 2}}>
                 Keys are saved locally to <code>D:\Story-video-factory\.env</code> and reused across restarts.
               </div>
@@ -1303,7 +1384,7 @@ export const App: React.FC = () => {
         <section style={{background: '#131822', border: '1px solid #263147', borderRadius: 10, padding: 18, marginBottom: 24}}>
           <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10}}>
             <div>
-              <h2 style={{margin: 0, fontSize: 17, color: '#D49E35'}}>Explore Story Topics (Multi-Genre)</h2>
+              <h2 style={{margin: 0, fontSize: 17, color: '#D49E35'}}>2B. Explore Story Topics (ค้นหาหัวข้อ / เทรนด์ / ตรวจถูกผิด)</h2>
               <label style={{display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#9BA3B4', marginTop: 6, cursor: 'pointer'}}>
                 <input
                   type="checkbox"
@@ -1638,7 +1719,7 @@ export const App: React.FC = () => {
         {/* Left Sidebar: Theme Selector, Episodes & Run Controls */}
         <aside style={{display: 'flex', flexDirection: 'column', gap: 18}}>
           <div style={{background: '#131822', border: '1px solid #1E2738', borderRadius: 10, padding: 16}}>
-            <h3 style={{margin: '0 0 10px', fontSize: 15, color: '#D49E35'}}>Visual Style / Theme</h3>
+            <h3 style={{margin: '0 0 10px', fontSize: 15, color: '#D49E35'}}>1. Visual Style / Theme (เลือกสไตล์ภาพ)</h3>
             <select
               value={selectedThemeId}
               onChange={(e) => handleThemeChange(e.target.value)}
@@ -1674,7 +1755,7 @@ export const App: React.FC = () => {
           </div>
 
           <div style={{background: '#131822', border: '1px solid #1E2738', borderRadius: 10, padding: 16}}>
-            <h3 style={{margin: '0 0 10px', fontSize: 15, color: '#D49E35'}}>Create New Episode</h3>
+            <h3 style={{margin: '0 0 10px', fontSize: 15, color: '#D49E35'}}>2. Create New Episode (สร้างตอนใหม่)</h3>
             <input
               value={customTopic}
               onChange={(e) => setCustomTopic(e.target.value)}
@@ -1823,7 +1904,7 @@ export const App: React.FC = () => {
           </div>
 
           <div style={{background: '#131822', border: '1px solid #1E2738', borderRadius: 10, padding: 16}}>
-            <h3 style={{margin: '0 0 10px', fontSize: 15, color: '#D49E35'}}>Episodes</h3>
+            <h3 style={{margin: '0 0 10px', fontSize: 15, color: '#D49E35'}}>Episodes (เลือกตอนที่จะทำ)</h3>
             <div style={{display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 260, overflowY: 'auto'}}>
               {episodes.map((ep) => (
                 <button
@@ -1849,7 +1930,7 @@ export const App: React.FC = () => {
           </div>
 
           <div style={{background: '#131822', border: '1px solid #1E2738', borderRadius: 10, padding: 16}}>
-            <h3 style={{margin: '0 0 12px', fontSize: 15, color: '#D49E35'}}>Render & Budget Settings</h3>
+            <h3 style={{margin: '0 0 12px', fontSize: 15, color: '#D49E35'}}>4. Render &amp; Budget Settings (ตั้งค่างบ &amp; สั่งทำคลิป)</h3>
 
             <label style={{display: 'block', fontSize: 12, color: '#9BA3B4', marginBottom: 6}}>
               Budget & Production Tier (All Themes)
@@ -1934,7 +2015,7 @@ export const App: React.FC = () => {
               disabled={!activeEpId || jobStatus === 'running'}
               style={{width: '100%', padding: '11px', background: '#C92A2A', color: '#FFF', fontWeight: 700, border: 'none', borderRadius: 6, cursor: 'pointer'}}
             >
-              {jobStatus === 'running' ? 'Pipeline Running...' : 'Run Full Pipeline'}
+              {jobStatus === 'running' ? '4. Pipeline Running...' : '▶ 4. Run Full Pipeline (สร้างเสียง/ภาพ/เรนเดอร์คลิป)'}
             </button>
 
             {jobLogs.length > 0 && (
@@ -1948,6 +2029,9 @@ export const App: React.FC = () => {
         {/* Main Panel: Bilingual Script, Pose/Prompt Editor, Per-Scene Upload & Previews */}
         <main style={{display: 'flex', flexDirection: 'column', gap: 20}}>
           <div style={{background: '#131822', border: '1px solid #1E2738', borderRadius: 10, padding: 20}}>
+            <div style={{fontSize: 15, fontWeight: 700, color: '#D49E35', marginBottom: 10}}>
+              3. Script, Visual Prompts &amp; Scene Editor (ตรวจสอบ/แก้บท พากย์ และไฟล์ภาพ-คลิป)
+            </div>
             <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16}}>
               <div style={{display: 'flex', gap: 8}}>
                 {(['th', 'en'] as const).map((l) => (
@@ -2015,7 +2099,7 @@ export const App: React.FC = () => {
                   onClick={handleSaveScripts}
                   style={{background: '#1E283B', color: '#FFF', border: '1px solid #D49E35', padding: '8px 16px', borderRadius: 6, cursor: 'pointer', fontWeight: 600}}
                 >
-                  Save Script Changes
+                  3. Save Script Changes (บันทึกบท)
                 </button>
               </div>
             </div>
@@ -2276,7 +2360,7 @@ export const App: React.FC = () => {
           {/* Output Previews */}
           <div style={{background: '#131822', border: '1px solid #1E2738', borderRadius: 10, padding: 20}}>
             <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10}}>
-              <h3 style={{margin: 0, fontSize: 16, color: '#D49E35'}}>Rendered Outputs, Audio Previews &amp; Publish Pack</h3>
+              <h3 style={{margin: 0, fontSize: 16, color: '#D49E35'}}>5. Rendered Outputs, Audio Previews &amp; Publish Pack (ตรวจงาน &amp; โหลดไฟล์ลงช่อง)</h3>
               {epFiles.includes('publish_pack.md') && (
                 <a
                   href={`/outputs/${activeEpId}/publish_pack.md`}
