@@ -82,6 +82,7 @@ export async function loadEnvConfig(rootDir) {
     comfyuiWorkflowPath: envMap.COMFYUI_WORKFLOW_PATH ?? process.env.COMFYUI_WORKFLOW_PATH ?? '',
     autoSyncGdrive: (envMap.AUTO_SYNC_GDRIVE ?? process.env.AUTO_SYNC_GDRIVE ?? 'true') !== 'false',
     ttsProvider: envMap.TTS_PROVIDER || process.env.TTS_PROVIDER || 'edge',
+    geminiTtsModel: envMap.GEMINI_TTS_MODEL || process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts',
     geminiTtsVoice: envMap.GEMINI_TTS_VOICE || process.env.GEMINI_TTS_VOICE || 'Charon',
   };
 }
@@ -110,6 +111,7 @@ export async function saveEnvConfig(rootDir, updates) {
   if (updates.comfyuiWorkflowPath !== undefined) keysToSet.COMFYUI_WORKFLOW_PATH = String(updates.comfyuiWorkflowPath).trim();
   if (updates.autoSyncGdrive !== undefined) keysToSet.AUTO_SYNC_GDRIVE = updates.autoSyncGdrive ? 'true' : 'false';
   if (updates.ttsProvider !== undefined) keysToSet.TTS_PROVIDER = String(updates.ttsProvider).trim();
+  if (updates.geminiTtsModel !== undefined) keysToSet.GEMINI_TTS_MODEL = String(updates.geminiTtsModel).trim();
   if (updates.geminiTtsVoice !== undefined) keysToSet.GEMINI_TTS_VOICE = String(updates.geminiTtsVoice).trim();
 
   const seen = new Set();

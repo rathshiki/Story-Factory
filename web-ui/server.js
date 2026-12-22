@@ -108,6 +108,7 @@ app.get('/api/ai-config', async (_req, res) => {
     comfyuiWorkflowPath: cfg.comfyuiWorkflowPath,
     hasCustomComfyuiWorkflow: existsSync(COMFYUI_CUSTOM_WF_PATH) || Boolean(cfg.comfyuiWorkflowPath),
     ttsProvider: cfg.ttsProvider,
+    geminiTtsModel: cfg.geminiTtsModel,
     geminiTtsVoice: cfg.geminiTtsVoice,
   });
 });
@@ -126,6 +127,7 @@ app.post('/api/ai-config', async (req, res) => {
       comfyuiCheckpoint,
       comfyuiWorkflowPath,
       ttsProvider,
+      geminiTtsModel,
       geminiTtsVoice,
     } = req.body || {};
     const updates = {};
@@ -142,6 +144,7 @@ app.post('/api/ai-config', async (req, res) => {
     if (typeof comfyuiCheckpoint === 'string') updates.comfyuiCheckpoint = comfyuiCheckpoint.trim();
     if (typeof comfyuiWorkflowPath === 'string') updates.comfyuiWorkflowPath = comfyuiWorkflowPath.trim();
     if (typeof ttsProvider === 'string' && ttsProvider.trim()) updates.ttsProvider = ttsProvider.trim();
+    if (typeof geminiTtsModel === 'string' && geminiTtsModel.trim()) updates.geminiTtsModel = geminiTtsModel.trim();
     if (typeof geminiTtsVoice === 'string' && geminiTtsVoice.trim()) updates.geminiTtsVoice = geminiTtsVoice.trim();
 
     const cfg = await saveEnvConfig(ROOT_DIR, updates);
@@ -159,6 +162,7 @@ app.post('/api/ai-config', async (req, res) => {
       comfyuiWorkflowPath: cfg.comfyuiWorkflowPath,
       hasCustomComfyuiWorkflow: existsSync(COMFYUI_CUSTOM_WF_PATH) || Boolean(cfg.comfyuiWorkflowPath),
       ttsProvider: cfg.ttsProvider,
+      geminiTtsModel: cfg.geminiTtsModel,
       geminiTtsVoice: cfg.geminiTtsVoice,
     });
   } catch (err) {

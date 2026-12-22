@@ -151,17 +151,23 @@ async def synthesize_scene(
     raise last_exc
 
 
+DEFAULT_GEMINI_TTS_MODEL = "gemini-3.8-flash-tts"
+GEMINI_TTS_FALLBACKS = ("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts")
+
+
 def synthesize_scene_gemini_tts(
     text: str,
     voice_name: str,
     out_mp3: Path,
     api_key: str,
+    tts_model: str = DEFAULT_GEMINI_TTS_MODEL,
 ) -> bool:
-    """Generate natural storytelling voiceover via Gemini TTS (gemini-2.5-flash-preview-tts)."""
-    url = (
-        "https://generativelanguage.googleapis.com/v1beta/models/"
-        f"gemini-2.5-flash-preview-tts:generateContent?key={api_key}"
-    )
+    """Generate natural storytelling voiceover via Gemini TTS (latest gemini-3.8-flash-tts)."""
+    candidates = [tts_model.strip() or DEFAULT_GEMINI_TTS_MODEL]
+    for fb in GEMINI_TTS_FALLBACKS:
+        if fb not in candidates:
+            candidates.append(fb)
+
     payload = {
         "contents": [{"parts": [{"text": text}]}],
         "generationConfig": {
@@ -175,40 +181,56 @@ def synthesize_scene_gemini_tts(
             },
         },
     }
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
-        inline = next((p.get("inlineData") for p in parts if p.get("inlineData")), None)
-        if not inline or not inline.get("data"):
+    raw_body = json.dumps(payload).encode("utf-8")
+
+    for model_name in candidates:
+        url = (
+            "https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{model_name}:generateContent?key={api_key}"
+        )
+        req = urllib.request.Request(
+            url,
+            data=raw_body,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+            inline = next((p.get("inlineData") for p in parts if p.get("inlineData")), None)
+            if not inline or not inline.get("data"):
+                continue
+            raw_audio = base64.b64decode(inline["data"])
+            mime = str(inline.get("mimeType", "")).lower()
+            if "wav" in mime:
+                seg = AudioSegment.from_file(io.BytesIO(raw_audio), format="wav")
+            elif "mpeg" in mime or "mp3" in mime:
+                seg = AudioSegment.from_file(io.BytesIO(raw_audio), format="mp3")
+            else:
+                # Default raw PCM fallback: audio/L16;codec=pcm;rate=24000
+                rate_match = re.search(r"rate=(\d+)", mime)
+                sample_rate = int(rate_match.group(1)) if rate_match else 24000
+                seg = AudioSegment(
+                    data=raw_audio,
+                    sample_width=2,
+                    frame_rate=sample_rate,
+                    channels=1,
+                )
+            seg.export(out_mp3, format="mp3", bitrate="192k")
+            return True
+        except urllib.error.HTTPError as exc:
+            if exc.code in (404, 429, 503):
+                print(f"[Gemini TTS] {model_name} returned HTTP {exc.code} — trying next fallback...")
+                continue
+            print(f"[Gemini TTS] {model_name} HTTP error ({exc}) — falling back to free edge-tts.")
             return False
-        raw_audio = base64.b64decode(inline["data"])
-        mime = str(inline.get("mimeType", "")).lower()
-        if "wav" in mime:
-            seg = AudioSegment.from_file(io.BytesIO(raw_audio), format="wav")
-        elif "mpeg" in mime or "mp3" in mime:
-            seg = AudioSegment.from_file(io.BytesIO(raw_audio), format="mp3")
-        else:
-            # Default Gemini TTS output: audio/L16;codec=pcm;rate=24000
-            rate_match = re.search(r"rate=(\d+)", mime)
-            sample_rate = int(rate_match.group(1)) if rate_match else 24000
-            seg = AudioSegment(
-                data=raw_audio,
-                sample_width=2,
-                frame_rate=sample_rate,
-                channels=1,
-            )
-        seg.export(out_mp3, format="mp3", bitrate="192k")
-        return True
-    except Exception as exc:
-        print(f"[Gemini TTS] Failed ({exc}) — falling back to free edge-tts.")
-        return False
+        except Exception as exc:
+            print(f"[Gemini TTS] {model_name} failed ({exc}) — trying next fallback...")
+            continue
+
+    print("[Gemini TTS] All Gemini TTS models unavailable — falling back to free edge-tts.")
+    return False
 
 
 def build_scene_subtitles(
@@ -280,7 +302,10 @@ async def run_pipeline(episode_path: Path, lang: str, brand_kit_path: Path) -> N
     env_map = load_env_file(root_dir / ".env")
     tts_provider = (get_config_value("TTS_PROVIDER", env_map) or "edge").lower()
     gemini_key = get_config_value("GEMINI_API_KEY", env_map)
+    gemini_tts_model = get_config_value("GEMINI_TTS_MODEL", env_map) or DEFAULT_GEMINI_TTS_MODEL
     gemini_tts_voice = get_config_value("GEMINI_TTS_VOICE", env_map) or "Charon"
+    if tts_provider == "gemini" and gemini_key:
+        print(f"[TTS] Provider=gemini | model={gemini_tts_model} | voice={gemini_tts_voice}")
 
     brand_kit = load_json(brand_kit_path)
     episode = load_json(episode_path)
@@ -323,7 +348,13 @@ async def run_pipeline(episode_path: Path, lang: str, brand_kit_path: Path) -> N
             boundaries: list[dict[str, int]] = []
             used_gemini = False
             if tts_provider == "gemini" and gemini_key:
-                used_gemini = synthesize_scene_gemini_tts(narration, gemini_tts_voice, scene_mp3, gemini_key)
+                used_gemini = synthesize_scene_gemini_tts(
+                    narration,
+                    gemini_tts_voice,
+                    scene_mp3,
+                    gemini_key,
+                    tts_model=gemini_tts_model,
+                )
             if not used_gemini:
                 boundaries = await synthesize_scene(narration, voice, rate, pitch, scene_mp3)
             seg = AudioSegment.from_file(scene_mp3, format="mp3")

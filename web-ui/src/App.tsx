@@ -186,7 +186,8 @@ export const App: React.FC = () => {
   const [liveSignalsData, setLiveSignalsData] = useState<LiveSignalsData | null>(null);
   const [isAutoCreatingStory, setIsAutoCreatingStory] = useState<boolean>(false);
   const [generatingFromTopicId, setGeneratingFromTopicId] = useState<string>('');
-  const [ttsProvider, setTtsProvider] = useState<'edge' | 'gemini'>('edge');
+  const [ttsProvider, setTtsProvider] = useState<'edge' | 'gemini'>('gemini');
+  const [geminiTtsModel, setGeminiTtsModel] = useState<string>('gemini-3.8-flash-tts');
   const [geminiTtsVoice, setGeminiTtsVoice] = useState<string>('Charon');
   const [isHumanizing, setIsHumanizing] = useState<boolean>(false);
   const [isUploadingBgm, setIsUploadingBgm] = useState<boolean>(false);
@@ -216,6 +217,7 @@ export const App: React.FC = () => {
       if (typeof data.comfyuiCheckpoint === 'string') setComfyuiCheckpoint(data.comfyuiCheckpoint);
       setHasCustomComfyuiWf(Boolean(data.hasCustomComfyuiWorkflow));
       if (data.ttsProvider === 'gemini' || data.ttsProvider === 'edge') setTtsProvider(data.ttsProvider);
+      if (data.geminiTtsModel) setGeminiTtsModel(data.geminiTtsModel);
       if (data.geminiTtsVoice) setGeminiTtsVoice(data.geminiTtsVoice);
     } catch {
       // ignore
@@ -291,6 +293,7 @@ export const App: React.FC = () => {
           comfyuiMode,
           comfyuiCheckpoint: comfyuiCheckpoint.trim(),
           ttsProvider,
+          geminiTtsModel,
           geminiTtsVoice,
           clearGeminiKey: opts?.clearGeminiKey,
           clearFalKey: opts?.clearFalKey,
@@ -1351,7 +1354,23 @@ export const App: React.FC = () => {
                 style={{width: '100%', padding: '8px 10px', background: '#0A0D14', color: ttsProvider === 'gemini' ? '#F59E0B' : '#4ADE80', border: '1px solid #2A354A', borderRadius: 6, fontSize: 12, fontWeight: 700}}
               >
                 <option value="edge">edge-tts (ฟรี 0฿ • คำนวณจังหวะคำ WordBoundary)</option>
-                <option value="gemini">Gemini TTS (เสียค่า API เพิ่ม • เสียงเล่าเรื่องธรรมชาติ)</option>
+                <option value="gemini">Gemini 3.8 Flash TTS (เสียค่า API เพิ่ม • รุ่นล่าสุด เสียงธรรมชาติ)</option>
+              </select>
+            </div>
+
+            <div>
+              <div style={{fontSize: 12, marginBottom: 5, color: '#FFF', fontWeight: 600}}>
+                Gemini TTS Model (รุ่นล่าสุด)
+              </div>
+              <select
+                value={geminiTtsModel}
+                onChange={(e) => setGeminiTtsModel(e.target.value)}
+                disabled={ttsProvider !== 'gemini'}
+                style={{width: '100%', padding: '8px 10px', background: '#0A0D14', color: '#FACC15', border: '1px solid #2A354A', borderRadius: 6, fontSize: 12}}
+              >
+                <option value="gemini-3.8-flash-tts">gemini-3.8-flash-tts (Latest Flagship • แนะนำ)</option>
+                <option value="gemini-3.8-flash-lite-tts">gemini-3.8-flash-lite-tts (Lighter • ประหยัดกว่า)</option>
+                <option value="gemini-2.5-flash-preview-tts">gemini-2.5-flash-preview-tts (Legacy 2.5)</option>
               </select>
             </div>
 
@@ -1366,6 +1385,7 @@ export const App: React.FC = () => {
                 style={{width: '100%', padding: '8px 10px', background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 6, fontSize: 12}}
               >
                 <option value="Charon">Charon (ทุ้ม สุขุม สายเล่าเรื่อง/สารคดี)</option>
+                <option value="Fenrir">Fenrir (ขรึม เข้มข้น แนวผี/ระทึกขวัญ)</option>
                 <option value="Kore">Kore (ใส ชัดเจน ฟังสบาย)</option>
                 <option value="Puck">Puck (สนุก กระชับ มีพลัง)</option>
                 <option value="Aoede">Aoede (นุ่มนวล เล่าเรื่องทั่วไป)</option>
@@ -1374,7 +1394,7 @@ export const App: React.FC = () => {
             </div>
 
             <div style={{fontSize: 11, color: '#9BA3B4', lineHeight: 1.45}}>
-              หมายเหตุค่าใช้จ่าย: <strong>edge-tts = ฟรี 0฿</strong> | <strong>Gemini TTS = คิดค่า Audio Output Tokens ตามเรต Gemini API</strong> (กด Save & Remember Keys ด้านบนหลังเปลี่ยน)
+              หมายเหตุค่าใช้จ่าย: <strong>edge-tts = ฟรี 0฿</strong> | <strong>Gemini 3.8 Flash TTS = คิดค่า Audio Output Tokens ตามเรต Gemini API</strong> (กด Save &amp; Remember Keys ด้านบนหลังเปลี่ยน)
             </div>
           </div>
         </section>

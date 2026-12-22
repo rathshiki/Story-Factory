@@ -27,7 +27,7 @@ Read this file together with `.agent/skills/story-video-factory/SKILL.md` before
 ## 3. Audio & Loudness Rules
 - **TTS Resilience (`scripts/02_generate_audio.py`):**
   - Default `edge-tts` (`0 THB`) retries transient `1006 ConnectionClosedBeforeAudio` disconnects automatically and falls back to `+0Hz` pitch when a neural voice rejects custom pitch shifts (e.g., `th-TH-PremwadeeNeural`).
-  - Optional `TTS_PROVIDER=gemini` (`gemini-2.5-flash-preview-tts`) outputs 24kHz `audio/L16` raw PCM which must be wrapped with `sample_width=2, frame_rate=24000, channels=1` before MP3 export.
+  - Optional `TTS_PROVIDER=gemini` (`GEMINI_TTS_MODEL=gemini-3.8-flash-tts`, with automatic fallback to `gemini-3.8-flash-lite-tts` / `gemini-2.5-flash-preview-tts` and `edge-tts`) handles `audio/wav` or raw 24kHz `audio/L16` PCM before MP3 export.
   - Apply a `120ms` fade-out at the end of every scene's voice segment (avoid abrupt/high-pitch cutoff) and keep `1000ms` (1s) trailing silence after the final scene.
 - **Video/Still Timing (`studio/`):** Use smooth `105% -> 115%` slow zoom on still scenes (`StickHorrorScene.tsx`) and clamp slowed `<OffthreadVideo>` playback rates to `>= 0.8x` (`RealisticVideoScene.tsx`) before looping.
 - **YouTube Broadcast Loudness (`scripts/03_mix_audio.py`):**
