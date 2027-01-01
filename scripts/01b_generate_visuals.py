@@ -786,6 +786,75 @@ def format_detailed_guide_prompt(
     )
 
 
+def write_google_flow_handoff(
+    ep_dir: Path,
+    ep_id: str,
+    theme_id: str,
+    theme_cfg: dict[str, Any],
+    scenes: list[dict[str, Any]],
+    en_scenes_by_id: dict[int, dict[str, Any]],
+    root_dir: Path,
+    aspect: str,
+    gemini_key: str,
+    primary_ep: dict[str, Any] | None = None,
+) -> tuple[Path, Path]:
+    """Export pure-English Google Flow prompt queue (google_flow_queue.txt) and shot manifest (google_flow_pack.json)."""
+    aspect_label = "9:16" if aspect == "9x16" else "16:9"
+    cam_hints = {
+        "zoom_slow_in": "smooth slow push-in camera",
+        "pan_right_tilt": "subtle smooth lateral camera pan",
+        "zoom_out_reveal": "slow atmospheric pull-back reveal",
+    }
+    prefix = str(theme_cfg.get("prompt_prefix") or "").strip()
+    queue_lines: list[str] = []
+    pack_shots: list[dict[str, Any]] = []
+
+    for idx, sc in enumerate(scenes, start=1):
+        sid = int(sc.get("id", idx))
+        eff_type = sc.get("scene_type") or theme_id
+        eff_cfg = theme_cfg if eff_type == theme_id else (load_theme_config(root_dir, eff_type) or theme_cfg)
+        eff_prefix = resolve_scene_style_prefix(eff_cfg, sc, prefix)
+        raw_core = extract_core_scene_prompt(sc.get("visual_prompt", ""))
+        en_core = extract_core_scene_prompt(en_scenes_by_id.get(sid, {}).get("visual_prompt", ""))
+        core_en = ensure_english_generation_prompt(raw_core, en_core, str(sc.get("narration", "")), gemini_key)
+        cam_note = cam_hints.get(str(sc.get("camera_movement") or ""), "steady cinematic camera")
+        neg = build_scene_negative_prompt(eff_cfg, sc, is_video=True)
+        flow_prompt = f"{eff_prefix} {core_en}, {cam_note}, no embedded text, no subtitles, no watermark, vertical {aspect_label if aspect == '9x16' else 'widescreen 16:9'} framing".strip()
+        flow_prompt = re.sub(r"\s{2,}", " ", flow_prompt)
+
+        queue_lines.append(flow_prompt)
+        pack_shots.append(
+            {
+                "scene_id": sid,
+                "target_clip": f"clips/scene_{sid:02d}.mp4",
+                "flow_prompt": flow_prompt,
+                "negative_prompt": neg,
+                "aspect": aspect_label,
+                "style_preset": sc.get("style_preset") or "default",
+                "narration": sc.get("narration", ""),
+            }
+        )
+
+    queue_path = ep_dir / "google_flow_queue.txt"
+    queue_path.write_text("\n".join(queue_lines) + "\n", encoding="utf-8")
+
+    pack_path = ep_dir / "google_flow_pack.json"
+    pack_obj = {
+        "episode_id": ep_id,
+        "theme_id": theme_id,
+        "aspect": aspect_label,
+        "flow_url": "https://flow.google.com",
+        "character_sheet_prompt": str(
+            (primary_ep or {}).get("character_sheet_prompt")
+            or theme_cfg.get("character_ref_template")
+            or ""
+        ).strip(),
+        "shots": pack_shots,
+    }
+    save_json(pack_path, pack_obj)
+    return queue_path, pack_path
+
+
 def write_visual_prompts_md(
     ep_dir: Path,
     ep_id: str,
@@ -917,7 +986,7 @@ def process_episode(
     theme_id = primary_ep.get("theme_id") or "mystery_25d"
     effective_tier = budget_tier or primary_ep.get("budget_tier") or ""
 
-    if effective_tier == "free_motion":
+    if effective_tier in ("free_motion", "google_flow"):
         mode = "hybrid"
     elif effective_tier in ("smart_ai_images", "hybrid_ai_video", "full_ai_cinema", "comfyui_pinokio"):
         mode = "auto"
@@ -926,7 +995,7 @@ def process_episode(
         provider = "comfyui"
 
     use_comfyui = provider == "comfyui" or effective_tier == "comfyui_pinokio"
-    allow_paid_apis = effective_tier != "comfyui_pinokio" and provider != "comfyui"
+    allow_paid_apis = effective_tier not in ("comfyui_pinokio", "google_flow") and provider != "comfyui"
     comfy_caps: dict[str, Any] = {}
     if mode == "auto" and use_comfyui:
         comfy_caps = probe_comfyui_capabilities(comfyui_url)
@@ -950,6 +1019,20 @@ def process_episode(
     scenes = primary_ep.get("scenes", [])
     prompts_md = write_visual_prompts_md(ep_dir, ep_id, theme_id, theme_cfg, scenes, root_dir, primary_ep=primary_ep)
     print(f"Wrote visual prompt guide: {prompts_md} (tier={effective_tier or mode})")
+    flow_queue_path, _ = write_google_flow_handoff(
+        ep_dir,
+        ep_id,
+        theme_id,
+        theme_cfg,
+        scenes,
+        en_scenes_by_id,
+        root_dir,
+        aspect,
+        gemini_key,
+        primary_ep=primary_ep,
+    )
+    if effective_tier == "google_flow":
+        print(f"[Google Flow] Queue ready: {flow_queue_path} -> Paste lines into https://flow.google.com, then drop downloaded .mp4 into {clips_dir}")
 
     prefix = theme_cfg.get("prompt_prefix", "").strip()
     has_api = bool(gemini_key or fal_key or (use_comfyui and comfy_caps.get("online")))
@@ -1117,7 +1200,7 @@ def main() -> None:
     parser.add_argument(
         "--budget-tier",
         default=None,
-        choices=["free_motion", "smart_ai_images", "hybrid_ai_video", "full_ai_cinema", "comfyui_pinokio"],
+        choices=["free_motion", "smart_ai_images", "hybrid_ai_video", "full_ai_cinema", "comfyui_pinokio", "google_flow"],
         help="Optional budget tier controlling image vs video API calls across any theme",
     )
     parser.add_argument("--aspect", default="16x9", choices=["16x9", "9x16"], help="Target aspect for API calls")

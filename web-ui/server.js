@@ -18,6 +18,7 @@ import {
   saveEnvConfig,
 } from './scriptGenerator.js';
 import {applyThemePromptsToScript} from './promptFormatter.js';
+import {buildGoogleFlowPack} from './googleFlowPack.js';
 import {ALLOWED_VOICE_FILE_RE, buildVoiceExportMetadata} from './voiceExport.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -678,6 +679,39 @@ app.post('/api/episodes/:id/generate-visuals', async (req, res) => {
     res.json({ok: true, logs});
   } catch (err) {
     res.status(500).json({ok: false, error: err.message, logs});
+  }
+});
+
+app.get('/api/episodes/:id/google-flow-pack', async (req, res) => {
+  try {
+    const epId = req.params.id;
+    const aspect = req.query.aspect === '9x16' ? '9x16' : '16x9';
+    const epDir = path.join(OUTPUT_DIR, epId);
+    const thPath = path.join(epDir, 'episode_th.json');
+    const enPath = path.join(epDir, 'episode_en.json');
+    let primaryEp = null;
+    let enEp = null;
+    if (existsSync(thPath)) primaryEp = JSON.parse(await fs.readFile(thPath, 'utf-8'));
+    if (existsSync(enPath)) enEp = JSON.parse(await fs.readFile(enPath, 'utf-8'));
+    if (!primaryEp && enEp) primaryEp = enEp;
+    if (!primaryEp) {
+      return res.status(404).json({error: `Episode ${epId} not found.`});
+    }
+
+    const themesList = await loadThemesList();
+    const pack = buildGoogleFlowPack({epId, primaryEp, enEp, themesList, aspect});
+    await fs.writeFile(path.join(epDir, 'google_flow_queue.txt'), pack.queueText, 'utf-8');
+    await fs.writeFile(path.join(epDir, 'google_flow_pack.json'), JSON.stringify(pack, null, 2), 'utf-8');
+
+    if (String(req.query.download || '') === '1') {
+      res.setHeader('Content-Disposition', `attachment; filename="${epId}_google_flow_queue.txt"`);
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      return res.send(pack.queueText);
+    }
+
+    res.json({ok: true, ...pack});
+  } catch (err) {
+    res.status(500).json({error: err.message});
   }
 });
 

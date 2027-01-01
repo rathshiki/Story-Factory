@@ -6,6 +6,7 @@
     "mystery_25d": "brand-kit/themes/mystery_25d.json",
     "kid_doodle": "brand-kit/themes/kid_doodle.json",
     "stick_figure": "brand-kit/themes/stick_figure.json",
+    "stick_horror": "brand-kit/themes/stick_horror.json",
     "realistic_ai_video": "brand-kit/themes/realistic_ai_video.json",
     "manga_bw": "brand-kit/themes/manga_bw.json",
     "motion_explainer": "brand-kit/themes/motion_explainer.json",
@@ -61,6 +62,16 @@
       "description_th": "เชื่อมต่อ Pinokio > ComfyUI (http://127.0.0.1:8188) เจนภาพหรือคลิปวิดีโอ AI ทุกฉากอัตโนมัติบนการ์ดจอเครื่อง ไม่เสียค่า API รายคลิป",
       "visual_mode": "auto",
       "ai_images": true,
+      "ai_video_scenes": "all"
+    },
+    "google_flow": {
+      "id": "google_flow",
+      "name_th": "Google Flow (flow.google.com) — ส่งคิว Prompt & นำคลิปกลับมาตัด",
+      "name_en": "Google Flow Studio (Queue Export + Clip Drop-In)",
+      "estimated_thb": "ใช้เครดิต Google Flow ของคุณ (0฿ จากระบบ)",
+      "description_th": "สร้างคิว Prompt ภาษาอังกฤษ (google_flow_queue.txt + google_flow_pack.json) ส่งไปเจนที่ flow.google.com แล้วอัปโหลดคลิป .mp4 กลับมาประกอบเสียง+ซับอัตโนมัติ",
+      "visual_mode": "hybrid",
+      "ai_images": false,
       "ai_video_scenes": "all"
     }
   },

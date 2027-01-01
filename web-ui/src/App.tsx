@@ -195,6 +195,9 @@ export const App: React.FC = () => {
     Record<string, {voiceLabel: string; downloadName: string; isMaster: boolean}>
   >({});
   const [savingVoiceFile, setSavingVoiceFile] = useState<string>('');
+  const [isCopyingFlow, setIsCopyingFlow] = useState<boolean>(false);
+  const [copiedFlowDone, setCopiedFlowDone] = useState<boolean>(false);
+  const [isBatchUploadingFlow, setIsBatchUploadingFlow] = useState<boolean>(false);
   const [pendingDeleteScene, setPendingDeleteScene] = useState<{
     index: number;
     sceneId: number;
@@ -801,17 +804,89 @@ export const App: React.FC = () => {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({
-        mode: selectedBudgetTier === 'free_motion' ? 'hybrid' : 'auto',
+        mode: selectedBudgetTier === 'free_motion' || selectedBudgetTier === 'google_flow' ? 'hybrid' : 'auto',
         budgetTier: selectedBudgetTier,
         aspect: selectedRatios === '9x16' ? '9x16' : '16x9',
       }),
     });
     const data = await res.json();
     if (data.ok) {
-      setStatusMsg('Generated visual_prompts.md & synced drop-in assets.');
+      setStatusMsg('Generated visual_prompts.md, Google Flow queue & synced drop-in assets.');
       loadEpisodeDetail(activeEpId);
     } else {
       setStatusMsg(`Visual sync error: ${data.error}`);
+    }
+  };
+
+  const handleCopyGoogleFlowQueue = async () => {
+    if (!activeEpId) return;
+    setIsCopyingFlow(true);
+    setCopiedFlowDone(false);
+    try {
+      await handleSaveScripts();
+      const aspect = selectedRatios === '9x16' ? '9x16' : '16x9';
+      const res = await fetch(`/api/episodes/${activeEpId}/google-flow-pack?aspect=${aspect}`);
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setStatusMsg(`Google Flow pack error: ${data.error || 'failed'}`);
+        return;
+      }
+      await navigator.clipboard.writeText(data.queueText || '');
+      setCopiedFlowDone(true);
+      setStatusMsg(
+        `คัดลอกคิว Prompt ${data.totalScenes} ฉาก (ภาษาอังกฤษล้วน • ${data.aspect}) แล้ว — กดเปิด flow.google.com เพื่อวางเจนคลิปได้เลย!`,
+      );
+      setTimeout(() => setCopiedFlowDone(false), 3000);
+    } finally {
+      setIsCopyingFlow(false);
+    }
+  };
+
+  const handleBatchFlowUpload = async (files: FileList) => {
+    if (!activeEpId || !currentScript || files.length === 0) return;
+    setIsBatchUploadingFlow(true);
+    try {
+      const sorted = Array.from(files).sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, {numeric: true, sensitivity: 'base'}),
+      );
+      const scenesList = currentScript.scenes;
+      const usedSceneIds = new Set<number>();
+      let uploadedCount = 0;
+
+      for (const file of sorted) {
+        let targetId: number | null = null;
+        // Match explicit scene number in filename such as scene_03.mp4, shot3.mp4, 03.mp4
+        const numMatch = file.name.match(/(?:scene|shot|s|clip)?[_\-\s]?0*(\d{1,2})\b/i);
+        if (numMatch) {
+          const parsedId = Number(numMatch[1]);
+          const found = scenesList.find((sc) => Number(sc.id) === parsedId);
+          if (found && !usedSceneIds.has(found.id)) {
+            targetId = found.id;
+          }
+        }
+        if (targetId === null) {
+          const nextUnassigned = scenesList.find((sc) => !usedSceneIds.has(sc.id));
+          if (nextUnassigned) targetId = nextUnassigned.id;
+        }
+        if (targetId === null) break;
+
+        usedSceneIds.add(targetId);
+        const buf = await file.arrayBuffer();
+        const res = await fetch(
+          `/api/episodes/${activeEpId}/scenes/${targetId}/upload?filename=${encodeURIComponent(file.name)}`,
+          {
+            method: 'POST',
+            headers: {'Content-Type': file.type || 'application/octet-stream'},
+            body: buf,
+          },
+        );
+        if (res.ok) uploadedCount += 1;
+      }
+
+      await loadEpisodeDetail(activeEpId);
+      setStatusMsg(`นำเข้าไฟล์จาก Google Flow สำเร็จ ${uploadedCount}/${sorted.length} ฉาก — กด Run Full Pipeline เพื่อตัดต่อรวมเสียงได้เลย!`);
+    } finally {
+      setIsBatchUploadingFlow(false);
     }
   };
 
@@ -874,7 +949,7 @@ export const App: React.FC = () => {
       body: JSON.stringify({
         languages,
         ratios,
-        visualMode: selectedBudgetTier === 'free_motion' ? 'hybrid' : 'auto',
+        visualMode: selectedBudgetTier === 'free_motion' || selectedBudgetTier === 'google_flow' ? 'hybrid' : 'auto',
         budgetTier: selectedBudgetTier,
       }),
     });
@@ -1011,6 +1086,12 @@ export const App: React.FC = () => {
       return {
         cost: '0 บาท / คลิป (รันบนการ์ดจอเครื่องผ่าน Pinokio > ComfyUI)',
         outcome: `ส่ง Prompt ทั้ง ${nScenes} ฉากให้ ComfyUI (${comfyuiUrl}) เจนภาพ/วิดีโออัตโนมัติฟรีทั้งหมด ไม่เสียค่า API`,
+      };
+    }
+    if (selectedBudgetTier === 'google_flow') {
+      return {
+        cost: 'ใช้เครดิต Google Flow ของคุณ (0฿ API จากระบบ)',
+        outcome: `สร้างคิว Prompt ภาษาอังกฤษทั้ง ${nScenes} ฉากไปวางเจนที่ flow.google.com แล้วอัปโหลดคลิป .mp4 กลับมาตัดรวมเสียง Gemini TTS + ซับให้อัตโนมัติ`,
       };
     }
     const klingTotal = Math.round(nScenes * 9.5);
@@ -1998,6 +2079,7 @@ export const App: React.FC = () => {
                   <option value="hybrid_ai_video">Hybrid: วิดีโอ AI 2 ฉากสำคัญ (~18 - 25 บาท/คลิป)</option>
                   <option value="full_ai_cinema">จัดเต็ม: วิดีโอ AI ทุกฉาก (~67 - 500+ บาท/คลิป)</option>
                   <option value="comfyui_pinokio">Pinokio &gt; ComfyUI อัตโนมัติ (ฟรี 0฿ • การ์ดจอเครื่อง)</option>
+                  <option value="google_flow">Google Flow (flow.google.com) — ส่งคิว Prompt &amp; นำคลิปมาตัด</option>
                 </>
               )}
             </select>
@@ -2029,6 +2111,74 @@ export const App: React.FC = () => {
                   >
                     {isCheckingComfy ? 'Checking...' : 'Check ComfyUI'}
                   </button>
+                </div>
+              )}
+              {selectedBudgetTier === 'google_flow' && (
+                <div style={{marginTop: 10, paddingTop: 10, borderTop: '1px solid #1E2738', display: 'flex', flexDirection: 'column', gap: 8}}>
+                  <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11}}>
+                    <span style={{color: '#38BDF8', fontWeight: 800}}>🌊 Google Flow Studio Handoff</span>
+                    <span style={{color: '#4ADE80', fontWeight: 700}}>
+                      เชื่อมคลิปแล้ว {(currentScript?.scenes || []).filter((s) => s.video_src || s.image_src).length}/{currentScript?.scenes?.length || 0} ฉาก
+                    </span>
+                  </div>
+                  <div style={{display: 'flex', gap: 6, flexWrap: 'wrap'}}>
+                    <button
+                      type="button"
+                      onClick={handleCopyGoogleFlowQueue}
+                      disabled={!activeEpId || isCopyingFlow}
+                      style={{flex: '1 1 120px', background: copiedFlowDone ? '#14532D' : '#1E283B', color: copiedFlowDone ? '#BBF7D0' : '#38BDF8', border: '1px solid #38BDF8', borderRadius: 5, padding: '6px 8px', fontSize: 11, fontWeight: 700, cursor: 'pointer'}}
+                    >
+                      {copiedFlowDone ? '✓ Copied Queue!' : isCopyingFlow ? 'กำลังเตรียมคิว...' : '1. Copy คิว Prompt'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => window.open('https://flow.google.com', '_blank', 'noopener,noreferrer')}
+                      style={{flex: '1 1 120px', background: '#0F172A', color: '#FACC15', border: '1px solid #D49E35', borderRadius: 5, padding: '6px 8px', fontSize: 11, fontWeight: 700, cursor: 'pointer'}}
+                    >
+                      2. เปิด Google Flow ↗
+                    </button>
+                  </div>
+                  <div style={{display: 'flex', gap: 6, flexWrap: 'wrap'}}>
+                    {activeEpId && (
+                      <a
+                        href={`/api/episodes/${activeEpId}/google-flow-pack?aspect=${selectedRatios === '9x16' ? '9x16' : '16x9'}&download=1`}
+                        download={`${activeEpId}_google_flow_queue.txt`}
+                        style={{background: '#131822', color: '#C8BFA7', border: '1px solid #2A354A', borderRadius: 5, padding: '6px 9px', fontSize: 11, textDecoration: 'none', fontWeight: 600}}
+                      >
+                        ⬇ ไฟล์คิว .txt
+                      </a>
+                    )}
+                    <label
+                      style={{
+                        flex: 1,
+                        textAlign: 'center',
+                        background: '#0F2419',
+                        color: '#4ADE80',
+                        border: '1px solid #22C55E',
+                        borderRadius: 5,
+                        padding: '6px 8px',
+                        fontSize: 11,
+                        fontWeight: 700,
+                        cursor: isBatchUploadingFlow ? 'wait' : 'pointer',
+                      }}
+                      title="เลือกไฟล์ .mp4 ที่ดาวน์โหลดมาจาก Google Flow พร้อมกันหลายไฟล์ (ตั้งชื่อ scene_01, 02 หรือเรียงตามลำดับ)"
+                    >
+                      {isBatchUploadingFlow ? 'กำลังอัปโหลดคลิป...' : '3. 📥 อัปโหลดคลิปจาก Flow รวดเดียว (.MP4)'}
+                      <input
+                        type="file"
+                        multiple
+                        accept=".mp4,.mov,.webm,.png,.jpg,.jpeg,.webp"
+                        style={{display: 'none'}}
+                        onChange={(e) => {
+                          if (e.target.files?.length) handleBatchFlowUpload(e.target.files);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                  </div>
+                  <div style={{fontSize: 10.5, color: '#9BA3B4', lineHeight: 1.4}}>
+                    ขั้นตอน: กด Copy คิว → เปิด flow.google.com เจนคลิป → กดอัปโหลดไฟล์ .mp4 กลับมา → กด <strong>▶ 4. Run Full Pipeline</strong> ด้านล่างเพื่อตัดรวมเสียง+ซับครับ
+                  </div>
                 </div>
               )}
             </div>
