@@ -68,6 +68,36 @@ export interface CoverData {
   featured_evidence?: EvidenceCutout[];
 }
 
+export type FontPresetKey =
+  | 'default'
+  | 'ibm_plex'
+  | 'kanit'
+  | 'prompt'
+  | 'chakra_petch'
+  | 'mali'
+  | 'noto_sans_thai'
+  | 'sarabun'
+  | 'courier_prime';
+
+export type SizePresetKey = 'sm' | 'md' | 'lg' | 'xl';
+
+export type SubtitleBgMode = 'theme' | 'dark' | 'light' | 'outline' | 'none';
+
+export type SubtitlePosition = 'bottom' | 'center' | 'top';
+
+export interface TextStyleConfig {
+  subtitle_font?: FontPresetKey;
+  subtitle_size?: SizePresetKey;
+  subtitle_color?: string;
+  subtitle_active_color?: string;
+  subtitle_bg_mode?: SubtitleBgMode;
+  subtitle_position?: SubtitlePosition;
+  headline_font?: FontPresetKey;
+  headline_size?: SizePresetKey;
+  headline_color?: string;
+  headline_bg_color?: string;
+}
+
 export interface EpisodeProps {
   episode_id: string;
   theme_id?: ThemeId;
@@ -78,6 +108,7 @@ export interface EpisodeProps {
   total_duration_ms: number;
   show_subtitles?: boolean;
   audioSrc?: string;
+  text_style?: TextStyleConfig;
   cover: CoverData;
   scenes: SceneItem[];
   subtitles: SubtitleCue[];

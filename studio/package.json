@@ -9,9 +9,15 @@
     "upgrade": "remotion upgrade"
   },
   "dependencies": {
+    "@fontsource/chakra-petch": "^6.0.3",
     "@fontsource/courier-prime": "^5.1.0",
     "@fontsource/ibm-plex-sans-thai": "^5.1.0",
+    "@fontsource/kanit": "^6.0.3",
+    "@fontsource/mali": "^6.0.3",
+    "@fontsource/noto-sans-thai": "^6.0.1",
     "@fontsource/plus-jakarta-sans": "^5.1.0",
+    "@fontsource/prompt": "^6.0.2",
+    "@fontsource/sarabun": "^6.0.2",
     "@remotion/cli": "4.0.242",
     "@remotion/renderer": "4.0.242",
     "react": "18.3.1",

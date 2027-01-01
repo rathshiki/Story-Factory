@@ -1,6 +1,7 @@
 import React from 'react';
 import {Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {FONTS} from '../fonts';
+import {useTextStyle} from '../TextStyleContext';
 import {BRAND_PALETTE, EvidenceCutout, SceneItem} from '../types';
 import {PinPoint, RedStringOverlay} from './RedStringOverlay';
 
@@ -32,6 +33,7 @@ export const EvidenceBoardScene: React.FC<EvidenceBoardSceneProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
+  const textStyle = useTextStyle();
 
   const progress = Math.min(1, frame / Math.max(1, durationInFrames));
 
@@ -394,7 +396,7 @@ export const EvidenceBoardScene: React.FC<EvidenceBoardSceneProps> = ({
         >
           <div
             style={{
-              background: 'rgba(19, 24, 34, 0.9)',
+              background: textStyle.headlineBgColor || 'rgba(19, 24, 34, 0.9)',
               border: `2px solid ${BRAND_PALETTE.amberGlow}`,
               boxShadow: '0 0 30px rgba(212, 158, 53, 0.28), 0 12px 30px rgba(0,0,0,0.7)',
               padding: isVertical ? '12px 26px' : '12px 32px',
@@ -415,12 +417,12 @@ export const EvidenceBoardScene: React.FC<EvidenceBoardSceneProps> = ({
             />
             <span
               style={{
-                fontFamily: lang === 'th' ? FONTS.th : FONTS.en,
-                fontSize: isVertical ? 32 : 30,
+                fontFamily: textStyle.headlineFontFamily,
+                fontSize: Math.round((isVertical ? 32 : 30) * textStyle.headlineScale),
                 fontWeight: 800,
                 letterSpacing: '0.06em',
                 textTransform: 'uppercase',
-                color: BRAND_PALETTE.amberGlow,
+                color: textStyle.headlineColor || BRAND_PALETTE.amberGlow,
               }}
             >
               {scene.on_screen_keyword}

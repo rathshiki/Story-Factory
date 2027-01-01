@@ -1,7 +1,7 @@
 import React from 'react';
 import {Img, staticFile, useVideoConfig} from 'remotion';
 import {RedStringOverlay} from '../components/RedStringOverlay';
-import {FONTS} from '../fonts';
+import {FONTS, resolveFontFamily} from '../fonts';
 import {BRAND_PALETTE, EpisodeProps, THEME_PALETTES, ThemeId} from '../types';
 
 const resolveImg = (src?: string): string | null => {
@@ -14,6 +14,17 @@ export const CoverStill: React.FC<EpisodeProps> = (props) => {
   const {width, height} = useVideoConfig();
   const isVertical = height > width;
   const themeId: ThemeId = props.theme_id || 'mystery_25d';
+  const headlineFont = resolveFontFamily(props.text_style?.headline_font, props.lang || 'th');
+  const headlineScale =
+    props.text_style?.headline_size === 'sm'
+      ? 0.85
+      : props.text_style?.headline_size === 'lg'
+        ? 1.18
+        : props.text_style?.headline_size === 'xl'
+          ? 1.3
+          : 1;
+  const customHeadlineColor = String(props.text_style?.headline_color || '').trim();
+  const customHeadlineBg = String(props.text_style?.headline_bg_color || '').trim();
   const cover = props.cover || {
     title: props.title || 'CASE FILE',
     subtitle: '',
@@ -47,7 +58,7 @@ export const CoverStill: React.FC<EpisodeProps> = (props) => {
           flexDirection: 'column',
           justifyContent: 'flex-end',
           padding: isVertical ? '76px 56px 96px' : '52px 72px',
-          fontFamily: FONTS[props.lang === 'en' ? 'en' : 'th'],
+          fontFamily: headlineFont,
         }}
       >
         <Img
@@ -84,7 +95,7 @@ export const CoverStill: React.FC<EpisodeProps> = (props) => {
               position: 'relative',
               zIndex: 2,
               alignSelf: 'flex-start',
-              backgroundColor: styleCfg.accent,
+              backgroundColor: customHeadlineBg || styleCfg.accent,
               color: styleCfg.badgeText,
               padding: isVertical ? '10px 24px' : '8px 20px',
               borderRadius: 999,
@@ -103,8 +114,9 @@ export const CoverStill: React.FC<EpisodeProps> = (props) => {
           style={{
             position: 'relative',
             zIndex: 2,
-            color: '#FFFFFF',
-            fontSize: isVertical ? 68 : 64,
+            color: customHeadlineColor || '#FFFFFF',
+            fontFamily: headlineFont,
+            fontSize: Math.round((isVertical ? 68 : 64) * headlineScale),
             fontWeight: 800,
             lineHeight: 1.18,
             textShadow: '0 6px 26px rgba(0,0,0,0.92), 0 2px 6px rgba(0,0,0,0.95)',
@@ -120,10 +132,11 @@ export const CoverStill: React.FC<EpisodeProps> = (props) => {
               zIndex: 2,
               marginTop: 14,
               color: '#F1F5F9',
-              fontSize: isVertical ? 32 : 28,
+              fontFamily: headlineFont,
+              fontSize: Math.round((isVertical ? 32 : 28) * headlineScale),
               fontWeight: 600,
               lineHeight: 1.32,
-              borderLeft: `6px solid ${styleCfg.accent}`,
+              borderLeft: `6px solid ${customHeadlineBg || styleCfg.accent}`,
               paddingLeft: 18,
               textShadow: '0 3px 14px rgba(0,0,0,0.9)',
               maxWidth: '90%',
@@ -624,14 +637,14 @@ export const CoverStill: React.FC<EpisodeProps> = (props) => {
           zIndex: 30,
         }}
       >
-        <div style={{backgroundColor: BRAND_PALETTE.redString, color: BRAND_PALETTE.mainText, fontFamily: props.lang === 'th' ? FONTS.th : FONTS.evidence, fontWeight: 700, fontSize: isVertical ? 30 : 26, padding: '10px 24px', letterSpacing: '0.1em', textTransform: 'uppercase', boxShadow: '0 8px 24px rgba(201, 42, 42, 0.55)', borderRadius: 4}}>
+        <div style={{backgroundColor: customHeadlineBg || BRAND_PALETTE.redString, color: BRAND_PALETTE.mainText, fontFamily: props.lang === 'th' ? headlineFont : FONTS.evidence, fontWeight: 700, fontSize: isVertical ? 30 : 26, padding: '10px 24px', letterSpacing: '0.1em', textTransform: 'uppercase', boxShadow: '0 8px 24px rgba(201, 42, 42, 0.55)', borderRadius: 4}}>
           {cover.topic_badge}
         </div>
-        <div style={{fontFamily: props.lang === 'th' ? FONTS.th : FONTS.en, fontSize: isVertical ? 80 : 78, fontWeight: 800, lineHeight: 1.15, color: BRAND_PALETTE.mainText, textShadow: '0 8px 28px rgba(0, 0, 0, 0.95)'}}>
+        <div style={{fontFamily: headlineFont, fontSize: Math.round((isVertical ? 80 : 78) * headlineScale), fontWeight: 800, lineHeight: 1.15, color: customHeadlineColor || BRAND_PALETTE.mainText, textShadow: '0 8px 28px rgba(0, 0, 0, 0.95)'}}>
           {cover.title}
         </div>
-        <div style={{width: 140, height: 6, backgroundColor: BRAND_PALETTE.amberGlow, boxShadow: `0 0 18px ${BRAND_PALETTE.amberGlow}`}} />
-        <div style={{fontFamily: props.lang === 'th' ? FONTS.th : FONTS.en, fontSize: isVertical ? 38 : 34, fontWeight: 600, lineHeight: 1.38, color: BRAND_PALETTE.vintagePaper, textShadow: '0 4px 16px rgba(0, 0, 0, 0.9)'}}>
+        <div style={{width: 140, height: 6, backgroundColor: customHeadlineBg || BRAND_PALETTE.amberGlow, boxShadow: `0 0 18px ${BRAND_PALETTE.amberGlow}`}} />
+        <div style={{fontFamily: headlineFont, fontSize: Math.round((isVertical ? 38 : 34) * headlineScale), fontWeight: 600, lineHeight: 1.38, color: BRAND_PALETTE.vintagePaper, textShadow: '0 4px 16px rgba(0, 0, 0, 0.9)'}}>
           {cover.subtitle}
         </div>
         <div style={{marginTop: 8, fontFamily: FONTS.evidence, fontSize: isVertical ? 22 : 20, color: BRAND_PALETTE.mutedText, letterSpacing: '0.12em'}}>

@@ -1,6 +1,7 @@
 import React from 'react';
 import {Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {FONTS} from '../fonts';
+import {useTextStyle} from '../TextStyleContext';
 import {CharacterPose, SceneItem, THEME_PALETTES} from '../types';
 
 interface ComicMemeSceneProps {
@@ -40,6 +41,7 @@ export const ComicMemeScene: React.FC<ComicMemeSceneProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
+  const textStyle = useTextStyle();
   const P = THEME_PALETTES.comic_meme;
 
   const mood = mapPoseToMood(scene.character_pose, sceneIndex);
@@ -104,10 +106,13 @@ export const ComicMemeScene: React.FC<ComicMemeSceneProps> = ({
       >
         <div
           style={{
-            fontFamily: lang === 'th' ? FONTS.th : FONTS.en,
-            fontSize: isVertical ? 48 : 44,
+            fontFamily: textStyle.headlineFontFamily,
+            fontSize: Math.round((isVertical ? 48 : 44) * textStyle.headlineScale),
             fontWeight: 800,
-            color: P.red,
+            color: textStyle.headlineColor || P.red,
+            backgroundColor: textStyle.headlineBgColor || undefined,
+            padding: textStyle.headlineBgColor ? '8px 22px' : undefined,
+            borderRadius: textStyle.headlineBgColor ? 10 : undefined,
             textTransform: 'uppercase',
             textAlign: 'center',
             lineHeight: 1.12,

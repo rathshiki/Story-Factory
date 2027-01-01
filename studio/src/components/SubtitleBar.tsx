@@ -1,6 +1,6 @@
 import React, {useMemo} from 'react';
 import {interpolate, spring, useCurrentFrame, useVideoConfig} from 'remotion';
-import {FONTS} from '../fonts';
+import {useTextStyle} from '../TextStyleContext';
 import {BRAND_PALETTE, SubtitleCue, THEME_PALETTES, ThemeId} from '../types';
 
 interface SubtitleBarProps {
@@ -59,6 +59,7 @@ export const SubtitleBar: React.FC<SubtitleBarProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
+  const textStyle = useTextStyle();
 
   const currentMs = (frame / fps) * 1000;
   const active = showSubtitles && subtitles?.length
@@ -105,9 +106,12 @@ export const SubtitleBar: React.FC<SubtitleBarProps> = ({
     themeId === 'stick_figure' ||
     themeId === 'manga_bw' ||
     themeId === 'history_map';
-  const isMemeTheme = themeId === 'comic_meme';
+  const isOutlineOnly =
+    textStyle.subtitleBgMode === 'outline' ||
+    textStyle.subtitleBgMode === 'none' ||
+    (textStyle.subtitleBgMode === 'theme' && themeId === 'comic_meme');
 
-  const boxStyle: React.CSSProperties =
+  const themeBoxStyle: React.CSSProperties =
     themeId === 'kid_doodle'
       ? {
           background: '#FFFFFF',
@@ -139,55 +143,102 @@ export const SubtitleBar: React.FC<SubtitleBarProps> = ({
               }
             : themeId === 'motion_explainer'
               ? {
-                background: 'rgba(18, 22, 30, 0.94)',
-                border: `2px solid ${THEME_PALETTES.motion_explainer.yellow}`,
-                borderRadius: 12,
-                boxShadow: '0 14px 36px rgba(0, 0, 0, 0.75)',
-              }
-            : isMemeTheme
-              ? {
-                  background: 'transparent',
-                  border: 'none',
-                  boxShadow: 'none',
+                  background: 'rgba(18, 22, 30, 0.94)',
+                  border: `2px solid ${THEME_PALETTES.motion_explainer.yellow}`,
+                  borderRadius: 12,
+                  boxShadow: '0 14px 36px rgba(0, 0, 0, 0.75)',
                 }
-              : themeId === 'history_map'
+              : themeId === 'comic_meme'
                 ? {
-                    background: THEME_PALETTES.history_map.card,
-                    border: `3.5px solid ${THEME_PALETTES.history_map.ink}`,
-                    borderLeft: `8px solid ${THEME_PALETTES.history_map.crimson}`,
-                    borderRadius: 12,
-                    boxShadow: '0 12px 30px rgba(47, 38, 29, 0.28)',
+                    background: 'transparent',
+                    border: 'none',
+                    boxShadow: 'none',
                   }
-                : {
-                  background: 'rgba(10, 13, 20, 0.92)',
-                  border: `1px solid rgba(212, 158, 53, 0.45)`,
-                  borderLeft: `5px solid ${BRAND_PALETTE.redString}`,
-                  borderRadius: 10,
-                  boxShadow: '0 14px 38px rgba(0, 0, 0, 0.72)',
-                };
+                : themeId === 'history_map'
+                  ? {
+                      background: THEME_PALETTES.history_map.card,
+                      border: `3.5px solid ${THEME_PALETTES.history_map.ink}`,
+                      borderLeft: `8px solid ${THEME_PALETTES.history_map.crimson}`,
+                      borderRadius: 12,
+                      boxShadow: '0 12px 30px rgba(47, 38, 29, 0.28)',
+                    }
+                  : {
+                      background: 'rgba(10, 13, 20, 0.92)',
+                      border: `1px solid rgba(212, 158, 53, 0.45)`,
+                      borderLeft: `5px solid ${BRAND_PALETTE.redString}`,
+                      borderRadius: 10,
+                      boxShadow: '0 14px 38px rgba(0, 0, 0, 0.72)',
+                    };
 
-  const baseColor = isMemeTheme
-    ? '#FFFFFF'
-    : isLightTheme
-      ? '#141414'
-      : BRAND_PALETTE.mainText;
+  const boxStyle: React.CSSProperties =
+    textStyle.subtitleBgMode === 'dark'
+      ? {
+          background: 'rgba(8, 10, 16, 0.86)',
+          border: '1px solid rgba(255, 255, 255, 0.16)',
+          borderRadius: 12,
+          boxShadow: '0 12px 32px rgba(0, 0, 0, 0.7)',
+        }
+      : textStyle.subtitleBgMode === 'light'
+        ? {
+            background: 'rgba(255, 255, 255, 0.95)',
+            border: '3px solid #141414',
+            borderRadius: 12,
+            boxShadow: '0 10px 28px rgba(0, 0, 0, 0.3)',
+          }
+        : textStyle.subtitleBgMode === 'outline' || textStyle.subtitleBgMode === 'none'
+          ? {
+              background: 'transparent',
+              border: 'none',
+              boxShadow: 'none',
+            }
+          : themeBoxStyle;
+
+  const baseColor =
+    textStyle.subtitleColor ||
+    (textStyle.subtitleBgMode === 'dark' || textStyle.subtitleBgMode === 'outline' || textStyle.subtitleBgMode === 'none'
+      ? '#FFFFFF'
+      : textStyle.subtitleBgMode === 'light'
+        ? '#141414'
+        : themeId === 'comic_meme'
+          ? '#FFFFFF'
+          : isLightTheme
+            ? '#141414'
+            : BRAND_PALETTE.mainText);
 
   const activeWordColor =
-    themeId === 'stick_horror'
+    textStyle.subtitleActiveColor ||
+    (themeId === 'stick_horror'
       ? THEME_PALETTES.stick_horror.highlight
       : themeId === 'motion_explainer'
-          ? THEME_PALETTES.motion_explainer.yellow
-      : themeId === 'comic_meme'
-        ? THEME_PALETTES.comic_meme.yellow
-        : themeId === 'kid_doodle'
-          ? THEME_PALETTES.kid_doodle.red
-          : themeId === 'stick_figure'
-            ? THEME_PALETTES.stick_figure.accentPrimary
-            : themeId === 'manga_bw'
-              ? THEME_PALETTES.manga_bw.accentCrimson
-              : themeId === 'history_map'
-                ? THEME_PALETTES.history_map.crimson
-                : BRAND_PALETTE.amberGlow;
+        ? THEME_PALETTES.motion_explainer.yellow
+        : themeId === 'comic_meme'
+          ? THEME_PALETTES.comic_meme.yellow
+          : themeId === 'kid_doodle'
+            ? THEME_PALETTES.kid_doodle.red
+            : themeId === 'stick_figure'
+              ? THEME_PALETTES.stick_figure.accentPrimary
+              : themeId === 'manga_bw'
+                ? THEME_PALETTES.manga_bw.accentCrimson
+                : themeId === 'history_map'
+                  ? THEME_PALETTES.history_map.crimson
+                  : BRAND_PALETTE.amberGlow);
+
+  const baseFontPx =
+    textStyle.subtitleBgMode === 'theme' && themeId === 'comic_meme'
+      ? isVertical
+        ? 50
+        : 46
+      : isVertical
+        ? 40
+        : 38;
+  const computedFontSize = Math.round(baseFontPx * textStyle.subtitleScale);
+
+  const positionStyle: React.CSSProperties =
+    textStyle.subtitlePosition === 'top'
+      ? {top: isVertical ? 230 : 96, bottom: 'auto'}
+      : textStyle.subtitlePosition === 'center'
+        ? {bottom: isVertical ? '42%' : '36%'}
+        : {bottom: isVertical ? 225 : 58};
 
   return (
     <div
@@ -195,7 +246,7 @@ export const SubtitleBar: React.FC<SubtitleBarProps> = ({
         position: 'absolute',
         left: isVertical ? 56 : 140,
         right: isVertical ? 56 : 140,
-        bottom: isVertical ? 225 : 58,
+        ...positionStyle,
         display: 'flex',
         justifyContent: 'center',
         pointerEvents: 'none',
@@ -207,26 +258,32 @@ export const SubtitleBar: React.FC<SubtitleBarProps> = ({
       <div
         style={{
           ...boxStyle,
-          padding: isMemeTheme ? '6px 14px' : isVertical ? '16px 26px' : '14px 30px',
+          padding: isOutlineOnly ? '6px 14px' : isVertical ? '16px 26px' : '14px 30px',
           maxWidth: isVertical ? '100%' : 1280,
         }}
       >
         <div
           style={{
-            fontFamily: lang === 'th' ? FONTS.th : FONTS.en,
-            fontSize: isMemeTheme ? (isVertical ? 50 : 46) : isVertical ? 40 : 38,
+            fontFamily: textStyle.subtitleFontFamily,
+            fontSize: computedFontSize,
             fontWeight: 800,
             lineHeight: 1.38,
             textAlign: 'center',
             display: 'flex',
             flexWrap: 'wrap',
             justifyContent: 'center',
-            WebkitTextStroke: isMemeTheme ? '3px #111111' : undefined,
-            textShadow: isMemeTheme
-              ? '0 4px 0 #111111, 0 8px 16px rgba(0,0,0,0.45)'
-              : isLightTheme
-                ? 'none'
-                : '0 2px 10px rgba(0,0,0,0.9)',
+            WebkitTextStroke:
+              textStyle.subtitleBgMode === 'outline' || (textStyle.subtitleBgMode === 'theme' && themeId === 'comic_meme')
+                ? '3px #111111'
+                : undefined,
+            textShadow:
+              textStyle.subtitleBgMode === 'outline' || (textStyle.subtitleBgMode === 'theme' && themeId === 'comic_meme')
+                ? '0 4px 0 #111111, 0 8px 16px rgba(0,0,0,0.45)'
+                : textStyle.subtitleBgMode === 'none'
+                  ? '0 4px 14px rgba(0,0,0,0.95), 0 1px 4px rgba(0,0,0,0.95)'
+                  : textStyle.subtitleBgMode === 'light' || (textStyle.subtitleBgMode === 'theme' && isLightTheme)
+                    ? 'none'
+                    : '0 2px 10px rgba(0,0,0,0.9)',
             letterSpacing: lang === 'en' ? '0.01em' : '0em',
           }}
         >

@@ -1,6 +1,7 @@
 import React from 'react';
 import {Img, interpolate, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {FONTS} from '../fonts';
+import {useTextStyle} from '../TextStyleContext';
 import {SceneItem, THEME_PALETTES} from '../types';
 
 interface KidDoodleSceneProps {
@@ -28,6 +29,7 @@ export const KidDoodleScene: React.FC<KidDoodleSceneProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const {width, height} = useVideoConfig();
+  const textStyle = useTextStyle();
   const P = THEME_PALETTES.kid_doodle;
 
   // Choppy 6-8 fps hand-drawn line boil (steps every 4 frames @ 30fps = 7.5fps)
@@ -157,7 +159,7 @@ export const KidDoodleScene: React.FC<KidDoodleSceneProps> = ({
                 right: 0,
                 top: 8,
                 bottom: 4,
-                backgroundColor: P.yellow,
+                backgroundColor: textStyle.headlineBgColor || P.yellow,
                 borderRadius: 12,
                 transform: `scaleX(${markerSweep}) rotate(-1.2deg)`,
                 transformOrigin: 'left center',
@@ -167,10 +169,10 @@ export const KidDoodleScene: React.FC<KidDoodleSceneProps> = ({
             <span
               style={{
                 position: 'relative',
-                fontFamily: lang === 'th' ? FONTS.th : FONTS.en,
-                fontSize: isVertical ? 44 : 42,
+                fontFamily: textStyle.headlineFontFamily,
+                fontSize: Math.round((isVertical ? 44 : 42) * textStyle.headlineScale),
                 fontWeight: 800,
-                color: P.ink,
+                color: textStyle.headlineColor || P.ink,
                 letterSpacing: '0.02em',
               }}
             >

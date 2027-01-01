@@ -1,6 +1,7 @@
 import React from 'react';
 import {Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {FONTS} from '../fonts';
+import {useTextStyle} from '../TextStyleContext';
 import {SceneItem, THEME_PALETTES} from '../types';
 
 interface MangaBWSceneProps {
@@ -28,6 +29,7 @@ export const MangaBWScene: React.FC<MangaBWSceneProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
+  const textStyle = useTextStyle();
   const P = THEME_PALETTES.manga_bw;
 
   const imgSrc = resolveImg(
@@ -284,8 +286,8 @@ export const MangaBWScene: React.FC<MangaBWSceneProps> = ({
         >
           <div
             style={{
-              backgroundColor: P.ink,
-              color: P.surface,
+              backgroundColor: textStyle.headlineBgColor || P.ink,
+              color: textStyle.headlineColor || P.surface,
               border: `4px solid ${P.surface}`,
               boxShadow: `7px 7px 0px ${P.accentCrimson}`,
               padding: isVertical ? '12px 30px' : '10px 34px',
@@ -293,8 +295,8 @@ export const MangaBWScene: React.FC<MangaBWSceneProps> = ({
           >
             <span
               style={{
-                fontFamily: lang === 'th' ? FONTS.th : FONTS.en,
-                fontSize: isVertical ? 40 : 38,
+                fontFamily: textStyle.headlineFontFamily,
+                fontSize: Math.round((isVertical ? 40 : 38) * textStyle.headlineScale),
                 fontWeight: 800,
                 letterSpacing: '0.05em',
                 textTransform: 'uppercase',

@@ -452,6 +452,7 @@ async def run_pipeline(
         "audio_file": f"voice_{lang}.mp3",
         "master_audio_file": f"master_audio_{lang}.wav",
         "audioSrc": f"renders/{episode_id}/master_audio_{lang}.wav",
+        **({"text_style": episode["text_style"]} if isinstance(episode.get("text_style"), dict) else {}),
         "cover": episode.get("cover", {}),
         "scenes": enriched_scenes,
         "subtitles": indexed_subs,

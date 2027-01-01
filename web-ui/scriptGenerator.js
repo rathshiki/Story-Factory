@@ -335,6 +335,7 @@ function normalizeEpisodeLang(rawEp, {episodeId, themeId, lang, fallbackTitle}) 
     ...(rawEp?.post_caption ? {post_caption: String(rawEp.post_caption).trim()} : {}),
     ...(rawEp?.youtube_description ? {youtube_description: String(rawEp.youtube_description).trim()} : {}),
     ...(rawEp?.post_hashtags ? {post_hashtags: String(rawEp.post_hashtags).trim()} : {}),
+    ...(rawEp?.text_style && typeof rawEp.text_style === 'object' ? {text_style: rawEp.text_style} : {}),
     ...(rawEp?.cover_b && typeof rawEp.cover_b === 'object' ? {cover_b: rawEp.cover_b} : {}),
     bgm:
       rawEp?.bgm ||

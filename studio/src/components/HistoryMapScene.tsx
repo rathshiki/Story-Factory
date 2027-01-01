@@ -1,6 +1,7 @@
 import React from 'react';
 import {Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {FONTS} from '../fonts';
+import {useTextStyle} from '../TextStyleContext';
 import {MapMode, SceneItem, THEME_PALETTES} from '../types';
 
 interface HistoryMapSceneProps {
@@ -28,6 +29,7 @@ export const HistoryMapScene: React.FC<HistoryMapSceneProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
+  const textStyle = useTextStyle();
   const P = THEME_PALETTES.history_map;
 
   const imgSrc = resolveImg(
@@ -435,7 +437,7 @@ export const HistoryMapScene: React.FC<HistoryMapSceneProps> = ({
         >
           <div
             style={{
-              backgroundColor: P.card,
+              backgroundColor: textStyle.headlineBgColor || P.card,
               border: `4px solid ${P.crimson}`,
               borderRadius: 14,
               padding: '10px 28px',
@@ -444,10 +446,10 @@ export const HistoryMapScene: React.FC<HistoryMapSceneProps> = ({
           >
             <span
               style={{
-                fontFamily: lang === 'th' ? FONTS.th : FONTS.en,
-                fontSize: isVertical ? 38 : 36,
+                fontFamily: textStyle.headlineFontFamily,
+                fontSize: Math.round((isVertical ? 38 : 36) * textStyle.headlineScale),
                 fontWeight: 800,
-                color: P.crimson,
+                color: textStyle.headlineColor || P.crimson,
               }}
             >
               {scene.on_screen_keyword}

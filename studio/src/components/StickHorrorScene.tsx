@@ -10,6 +10,7 @@ import {
   useVideoConfig,
 } from 'remotion';
 import {FONTS} from '../fonts';
+import {useTextStyle} from '../TextStyleContext';
 import {CharacterPose, SceneItem, THEME_PALETTES} from '../types';
 
 interface StickHorrorSceneProps {
@@ -96,6 +97,7 @@ export const StickHorrorScene: React.FC<StickHorrorSceneProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
+  const textStyle = useTextStyle();
   const P = THEME_PALETTES.stick_horror;
 
   const videoSrc = resolveMedia(scene.video_src);
@@ -279,7 +281,7 @@ export const StickHorrorScene: React.FC<StickHorrorSceneProps> = ({
         >
           <div
             style={{
-              backgroundColor: 'rgba(11, 20, 24, 0.9)',
+              backgroundColor: textStyle.headlineBgColor || 'rgba(11, 20, 24, 0.9)',
               border: `2.5px solid ${P.accentPrimary}`,
               borderLeft: `8px solid ${P.highlight}`,
               borderRadius: 8,
@@ -289,10 +291,10 @@ export const StickHorrorScene: React.FC<StickHorrorSceneProps> = ({
           >
             <span
               style={{
-                fontFamily: lang === 'th' ? FONTS.th : FONTS.en,
-                fontSize: isVertical ? 38 : 34,
+                fontFamily: textStyle.headlineFontFamily,
+                fontSize: Math.round((isVertical ? 38 : 34) * textStyle.headlineScale),
                 fontWeight: 800,
-                color: P.mainText,
+                color: textStyle.headlineColor || P.mainText,
                 letterSpacing: 0.5,
               }}
             >

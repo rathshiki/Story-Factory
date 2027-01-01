@@ -10,6 +10,7 @@ import {RealisticVideoScene} from '../components/RealisticVideoScene';
 import {StickFigureScene} from '../components/StickFigureScene';
 import {StickHorrorScene} from '../components/StickHorrorScene';
 import {SubtitleBar} from '../components/SubtitleBar';
+import {TextStyleProvider} from '../TextStyleContext';
 import {EpisodeProps, THEME_PALETTES, ThemeId} from '../types';
 
 export const StoryVideo: React.FC<EpisodeProps> = (props) => {
@@ -41,16 +42,17 @@ export const StoryVideo: React.FC<EpisodeProps> = (props) => {
   let fallbackCursorFrames = 0;
 
   return (
-    <div
-      style={{
-        flex: 1,
-        width: '100%',
-        height: '100%',
-        backgroundColor: bgColor,
-        position: 'relative',
-        overflow: 'hidden',
-      }}
-    >
+    <TextStyleProvider value={props.text_style} lang={props.lang}>
+      <div
+        style={{
+          flex: 1,
+          width: '100%',
+          height: '100%',
+          backgroundColor: bgColor,
+          position: 'relative',
+          overflow: 'hidden',
+        }}
+      >
       {props.audioSrc ? <Audio src={staticFile(props.audioSrc)} /> : null}
 
       {scenes.map((scene, idx) => {
@@ -161,6 +163,7 @@ export const StoryVideo: React.FC<EpisodeProps> = (props) => {
         showSubtitles={showSubtitles}
         themeId={episodeTheme}
       />
-    </div>
+      </div>
+    </TextStyleProvider>
   );
 };

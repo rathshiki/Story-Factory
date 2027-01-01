@@ -1,6 +1,7 @@
 import React from 'react';
 import {Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {FONTS} from '../fonts';
+import {useTextStyle} from '../TextStyleContext';
 import {DiagramType, SceneItem, THEME_PALETTES} from '../types';
 
 interface MotionExplainerSceneProps {
@@ -28,6 +29,7 @@ export const MotionExplainerScene: React.FC<MotionExplainerSceneProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
+  const textStyle = useTextStyle();
   const P = THEME_PALETTES.motion_explainer;
 
   const imgSrc = resolveImg(scene.image_src || scene.background_image);
@@ -244,7 +246,7 @@ export const MotionExplainerScene: React.FC<MotionExplainerSceneProps> = ({
               display: 'inline-flex',
               alignItems: 'center',
               gap: 14,
-              backgroundColor: 'rgba(18, 22, 30, 0.92)',
+              backgroundColor: textStyle.headlineBgColor || 'rgba(18, 22, 30, 0.92)',
               border: `2.5px solid ${P.yellow}`,
               borderRadius: 14,
               padding: isVertical ? '12px 26px' : '11px 30px',
@@ -263,10 +265,10 @@ export const MotionExplainerScene: React.FC<MotionExplainerSceneProps> = ({
             />
             <span
               style={{
-                fontFamily: lang === 'th' ? FONTS.th : FONTS.en,
-                fontSize: isVertical ? 40 : 38,
+                fontFamily: textStyle.headlineFontFamily,
+                fontSize: Math.round((isVertical ? 40 : 38) * textStyle.headlineScale),
                 fontWeight: 800,
-                color: P.yellow,
+                color: textStyle.headlineColor || P.yellow,
               }}
             >
               {scene.on_screen_keyword}

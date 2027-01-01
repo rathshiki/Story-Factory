@@ -1,6 +1,7 @@
 import React from 'react';
 import {interpolate, spring, useCurrentFrame, useVideoConfig} from 'remotion';
 import {FONTS} from '../fonts';
+import {useTextStyle} from '../TextStyleContext';
 import {CharacterPose, PropIconType, SceneItem, THEME_PALETTES} from '../types';
 
 interface StickFigureSceneProps {
@@ -275,6 +276,7 @@ export const StickFigureScene: React.FC<StickFigureSceneProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
+  const textStyle = useTextStyle();
   const P = THEME_PALETTES.stick_figure;
 
   const pose: CharacterPose = scene.character_pose || 'explain';
@@ -367,7 +369,7 @@ export const StickFigureScene: React.FC<StickFigureSceneProps> = ({
         >
           <div
             style={{
-              backgroundColor: P.surface,
+              backgroundColor: textStyle.headlineBgColor || P.surface,
               border: `4px solid ${P.ink}`,
               boxShadow: `8px 8px 0px ${P.accentPrimary}`,
               borderRadius: 12,
@@ -376,10 +378,10 @@ export const StickFigureScene: React.FC<StickFigureSceneProps> = ({
           >
             <span
               style={{
-                fontFamily: lang === 'th' ? FONTS.th : FONTS.en,
-                fontSize: isVertical ? 40 : 38,
+                fontFamily: textStyle.headlineFontFamily,
+                fontSize: Math.round((isVertical ? 40 : 38) * textStyle.headlineScale),
                 fontWeight: 800,
-                color: P.ink,
+                color: textStyle.headlineColor || P.ink,
               }}
             >
               {scene.on_screen_keyword}

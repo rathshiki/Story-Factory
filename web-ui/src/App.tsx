@@ -94,11 +94,25 @@ interface Scene {
   on_screen_keyword?: string;
 }
 
+interface TextStyleConfig {
+  subtitle_font?: string;
+  subtitle_size?: 'sm' | 'md' | 'lg' | 'xl';
+  subtitle_color?: string;
+  subtitle_active_color?: string;
+  subtitle_bg_mode?: 'theme' | 'dark' | 'light' | 'outline' | 'none';
+  subtitle_position?: 'bottom' | 'center' | 'top';
+  headline_font?: string;
+  headline_size?: 'sm' | 'md' | 'lg' | 'xl';
+  headline_color?: string;
+  headline_bg_color?: string;
+}
+
 interface EpisodeScript {
   episode_id: string;
   theme_id?: string;
   title: string;
   bgm?: string;
+  text_style?: TextStyleConfig;
   ab_titles?: string[];
   post_title?: string;
   post_caption?: string;
@@ -120,6 +134,23 @@ interface EpisodeSummary {
 }
 
 const APP_VERSION = 'v2.2.0';
+const FONT_CHOICES: Array<{id: string; label: string; css: string}> = [
+  {id: 'default', label: 'ตามธีม (Default)', css: '"IBM Plex Sans Thai", "Plus Jakarta Sans", sans-serif'},
+  {id: 'kanit', label: 'Kanit (ตัวหนา อิมแพกต์)', css: '"Kanit", sans-serif'},
+  {id: 'prompt', label: 'Prompt (โมเดิร์น อ่านง่าย)', css: '"Prompt", sans-serif'},
+  {id: 'noto_sans_thai', label: 'Noto Sans Thai (มาตรฐาน YouTube)', css: '"Noto Sans Thai", sans-serif'},
+  {id: 'ibm_plex', label: 'IBM Plex Sans Thai (สารคดี)', css: '"IBM Plex Sans Thai", sans-serif'},
+  {id: 'chakra_petch', label: 'Chakra Petch (เทค / ไซไฟ)', css: '"Chakra Petch", sans-serif'},
+  {id: 'mali', label: 'Mali มะลิ (ลายมือน่ารัก)', css: '"Mali", sans-serif'},
+  {id: 'sarabun', label: 'Sarabun (เอกสาร / ประวัติศาสตร์)', css: '"Sarabun", sans-serif'},
+  {id: 'courier_prime', label: 'Courier Prime (พิมพ์ดีด / แฟ้มคดี)', css: '"Courier Prime", monospace'},
+];
+const SIZE_CHOICES: Array<{id: 'sm' | 'md' | 'lg' | 'xl'; label: string; scale: number}> = [
+  {id: 'sm', label: 'เล็ก (Small)', scale: 0.85},
+  {id: 'md', label: 'กลาง (Medium)', scale: 1},
+  {id: 'lg', label: 'ใหญ่ (Large)', scale: 1.18},
+  {id: 'xl', label: 'ใหญ่มาก (XL)', scale: 1.35},
+];
 const SFX_KEYS = ['impact_sub', 'pin_drop', 'paper_rustle', 'camera_flash', 'clock_tick', 'whoosh_dark'];
 const CAM_KEYS = ['zoom_slow_in', 'pan_right_tilt', 'zoom_out_reveal'];
 const POSE_KEYS = ['idle', 'explain', 'think', 'shocked', 'happy', 'run'];
@@ -1067,6 +1098,19 @@ export const App: React.FC = () => {
 
   const currentScript = activeLangTab === 'th' ? scriptTh : scriptEn;
   const setCurrentScript = activeLangTab === 'th' ? setScriptTh : setScriptEn;
+  const updateTextStyle = (patch: Partial<TextStyleConfig>) => {
+    if (!currentScript) return;
+    setCurrentScript({
+      ...currentScript,
+      text_style: {...(currentScript.text_style || {}), ...patch},
+    });
+  };
+  const syncTextStyleBothLangs = () => {
+    const styleCopy = currentScript?.text_style ? {...currentScript.text_style} : {};
+    if (scriptTh) setScriptTh({...scriptTh, text_style: {...styleCopy}});
+    if (scriptEn) setScriptEn({...scriptEn, text_style: {...styleCopy}});
+    setStatusMsg('คัดลอกสไตล์ฟอนต์และสีข้อความไปทั้งภาษาไทยและอังกฤษแล้ว (อย่าลืมกด Save Script)');
+  };
   const effectivePostPack = currentScript ? buildDefaultPostPack(currentScript, activeLangTab) : null;
   const activeYoutubeDesc =
     currentScript && effectivePostPack
@@ -2524,25 +2568,247 @@ export const App: React.FC = () => {
             {currentScript ? (
               <div style={{display: 'flex', flexDirection: 'column', gap: 14}}>
                 <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr 220px', gap: 10}}>
-                  <input
-                    value={currentScript.cover?.title || ''}
-                    onChange={(e) => setCurrentScript({...currentScript, cover: {...currentScript.cover, title: e.target.value}})}
-                    placeholder="Cover Title"
-                    style={{padding: 9, background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 6}}
-                  />
-                  <input
-                    value={currentScript.cover?.subtitle || ''}
-                    onChange={(e) => setCurrentScript({...currentScript, cover: {...currentScript.cover, subtitle: e.target.value}})}
-                    placeholder="Cover Subtitle"
-                    style={{padding: 9, background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 6}}
-                  />
-                  <input
-                    value={currentScript.cover?.topic_badge || ''}
-                    onChange={(e) => setCurrentScript({...currentScript, cover: {...currentScript.cover, topic_badge: e.target.value}})}
-                    placeholder="Badge"
-                    style={{padding: 9, background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 6}}
-                  />
+                  <div>
+                    <label style={{display: 'block', fontSize: 11, color: '#9BA3B4', marginBottom: 4}}>
+                      พาดหัวหลักหน้าปก (Cover Title)
+                    </label>
+                    <input
+                      value={currentScript.cover?.title || ''}
+                      onChange={(e) => setCurrentScript({...currentScript, cover: {...currentScript.cover, title: e.target.value}})}
+                      placeholder="พาดหัวหลักบนหน้าปก..."
+                      style={{width: '100%', boxSizing: 'border-box', padding: 9, background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 6}}
+                    />
+                  </div>
+                  <div>
+                    <label style={{display: 'block', fontSize: 11, color: '#9BA3B4', marginBottom: 4}}>
+                      พาดหัวรองหน้าปก (Cover Subtitle)
+                    </label>
+                    <input
+                      value={currentScript.cover?.subtitle || ''}
+                      onChange={(e) => setCurrentScript({...currentScript, cover: {...currentScript.cover, subtitle: e.target.value}})}
+                      placeholder="คำโปรยรองบนปก..."
+                      style={{width: '100%', boxSizing: 'border-box', padding: 9, background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 6}}
+                    />
+                  </div>
+                  <div>
+                    <label style={{display: 'block', fontSize: 11, color: '#9BA3B4', marginBottom: 4}}>
+                      ป้ายแท็กมุมปก (Badge)
+                    </label>
+                    <input
+                      value={currentScript.cover?.topic_badge || ''}
+                      onChange={(e) => setCurrentScript({...currentScript, cover: {...currentScript.cover, topic_badge: e.target.value}})}
+                      placeholder="Badge"
+                      style={{width: '100%', boxSizing: 'border-box', padding: 9, background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 6}}
+                    />
+                  </div>
                 </div>
+
+                {/* Typography & Text Customization Panel (Subtitles + Headlines) */}
+                {(() => {
+                  const ts = currentScript.text_style || {};
+                  const subFontObj = FONT_CHOICES.find((f) => f.id === (ts.subtitle_font || 'default')) || FONT_CHOICES[0];
+                  const headFontObj = FONT_CHOICES.find((f) => f.id === (ts.headline_font || 'default')) || FONT_CHOICES[0];
+                  const subScale = SIZE_CHOICES.find((s) => s.id === (ts.subtitle_size || 'md'))?.scale || 1;
+                  const headScale = SIZE_CHOICES.find((s) => s.id === (ts.headline_size || 'md'))?.scale || 1;
+                  const subBgMode = ts.subtitle_bg_mode || 'theme';
+                  return (
+                    <div style={{background: '#0A0D14', border: '1px solid #26334A', borderRadius: 8, padding: 14}}>
+                      <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10}}>
+                        <div style={{fontSize: 13, fontWeight: 700, color: '#38BDF8'}}>
+                          🔤 ปรับแต่งฟอนต์ สี และสไตล์ ซับไตเติล + พาดหัว (Subtitle &amp; Headline Studio)
+                        </div>
+                        <div style={{display: 'flex', gap: 6}}>
+                          <button
+                            type="button"
+                            onClick={syncTextStyleBothLangs}
+                            style={{background: '#172554', color: '#93C5FD', border: '1px solid #3B82F6', borderRadius: 5, padding: '4px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer'}}
+                          >
+                            🌐 ใช้สไตล์นี้กับทั้ง TH + EN
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCurrentScript({...currentScript, text_style: {}})}
+                            style={{background: '#1E283B', color: '#CBD5E1', border: '1px solid #334155', borderRadius: 5, padding: '4px 10px', fontSize: 11, cursor: 'pointer'}}
+                          >
+                            รีเซ็ตค่าธีมเดิม
+                          </button>
+                        </div>
+                      </div>
+
+                      <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12, marginBottom: 12}}>
+                        {/* Subtitles Style Controls */}
+                        <div style={{background: '#131822', border: '1px solid #1E2738', borderRadius: 6, padding: 10}}>
+                          <div style={{fontSize: 12, fontWeight: 700, color: '#FDE68A', marginBottom: 8}}>
+                            💬 ซับไตเติล (Word-Pop Subtitles)
+                          </div>
+                          <div style={{display: 'grid', gridTemplateColumns: '1fr 115px', gap: 8, marginBottom: 8}}>
+                            <select
+                              value={ts.subtitle_font || 'default'}
+                              onChange={(e) => updateTextStyle({subtitle_font: e.target.value})}
+                              style={{background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 5, padding: '6px 8px', fontSize: 12}}
+                            >
+                              {FONT_CHOICES.map((f) => (
+                                <option key={f.id} value={f.id}>{f.label}</option>
+                              ))}
+                            </select>
+                            <select
+                              value={ts.subtitle_size || 'md'}
+                              onChange={(e) => updateTextStyle({subtitle_size: e.target.value as TextStyleConfig['subtitle_size']})}
+                              style={{background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 5, padding: '6px 8px', fontSize: 12}}
+                            >
+                              {SIZE_CHOICES.map((s) => (
+                                <option key={s.id} value={s.id}>{s.label}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8}}>
+                            <select
+                              value={subBgMode}
+                              onChange={(e) => updateTextStyle({subtitle_bg_mode: e.target.value as TextStyleConfig['subtitle_bg_mode']})}
+                              style={{background: '#0A0D14', color: '#E2E8F0', border: '1px solid #2A354A', borderRadius: 5, padding: '6px 8px', fontSize: 11.5}}
+                            >
+                              <option value="theme">กรอบ: ตามธีม</option>
+                              <option value="dark">กรอบ: พื้นดำโปร่งแสง</option>
+                              <option value="light">กรอบ: พื้นขาวตัวเข้ม</option>
+                              <option value="outline">กรอบ: ไม่มีพื้น + ขอบดำหนา</option>
+                              <option value="none">กรอบ: โปร่งใส + เงา</option>
+                            </select>
+                            <select
+                              value={ts.subtitle_position || 'bottom'}
+                              onChange={(e) => updateTextStyle({subtitle_position: e.target.value as TextStyleConfig['subtitle_position']})}
+                              style={{background: '#0A0D14', color: '#E2E8F0', border: '1px solid #2A354A', borderRadius: 5, padding: '6px 8px', fontSize: 11.5}}
+                            >
+                              <option value="bottom">ตำแหน่ง: ด้านล่าง (มาตรฐาน)</option>
+                              <option value="center">ตำแหน่ง: กลางจอ</option>
+                              <option value="top">ตำแหน่ง: ด้านบน</option>
+                            </select>
+                          </div>
+                          <div style={{display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 11, color: '#9BA3B4'}}>
+                            <label style={{display: 'flex', alignItems: 'center', gap: 4}}>
+                              สีตัวอักษร:
+                              <input
+                                type="color"
+                                value={ts.subtitle_color || '#FFFFFF'}
+                                onChange={(e) => updateTextStyle({subtitle_color: e.target.value})}
+                                style={{width: 26, height: 22, padding: 0, border: 'none', background: 'transparent', cursor: 'pointer'}}
+                              />
+                              {ts.subtitle_color && (
+                                <button type="button" onClick={() => updateTextStyle({subtitle_color: ''})} style={{background: 'none', border: 'none', color: '#64748B', cursor: 'pointer', fontSize: 10}}>✕</button>
+                              )}
+                            </label>
+                            <label style={{display: 'flex', alignItems: 'center', gap: 4}}>
+                              สีคำไฮไลต์:
+                              <input
+                                type="color"
+                                value={ts.subtitle_active_color || '#FACC15'}
+                                onChange={(e) => updateTextStyle({subtitle_active_color: e.target.value})}
+                                style={{width: 26, height: 22, padding: 0, border: 'none', background: 'transparent', cursor: 'pointer'}}
+                              />
+                              {ts.subtitle_active_color && (
+                                <button type="button" onClick={() => updateTextStyle({subtitle_active_color: ''})} style={{background: 'none', border: 'none', color: '#64748B', cursor: 'pointer', fontSize: 10}}>✕</button>
+                              )}
+                            </label>
+                          </div>
+                        </div>
+
+                        {/* Headlines Style Controls */}
+                        <div style={{background: '#131822', border: '1px solid #1E2738', borderRadius: 6, padding: 10}}>
+                          <div style={{fontSize: 12, fontWeight: 700, color: '#FDE68A', marginBottom: 8}}>
+                            🏷 พาดหัวบนคลิป &amp; หน้าปก (Headlines)
+                          </div>
+                          <div style={{display: 'grid', gridTemplateColumns: '1fr 115px', gap: 8, marginBottom: 8}}>
+                            <select
+                              value={ts.headline_font || 'default'}
+                              onChange={(e) => updateTextStyle({headline_font: e.target.value})}
+                              style={{background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 5, padding: '6px 8px', fontSize: 12}}
+                            >
+                              {FONT_CHOICES.map((f) => (
+                                <option key={f.id} value={f.id}>{f.label}</option>
+                              ))}
+                            </select>
+                            <select
+                              value={ts.headline_size || 'md'}
+                              onChange={(e) => updateTextStyle({headline_size: e.target.value as TextStyleConfig['headline_size']})}
+                              style={{background: '#0A0D14', color: '#FFF', border: '1px solid #2A354A', borderRadius: 5, padding: '6px 8px', fontSize: 12}}
+                            >
+                              {SIZE_CHOICES.map((s) => (
+                                <option key={s.id} value={s.id}>{s.label}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div style={{display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontSize: 11, color: '#9BA3B4', marginBottom: 8}}>
+                            <label style={{display: 'flex', alignItems: 'center', gap: 4}}>
+                              สีตัวอักษรพาดหัว:
+                              <input
+                                type="color"
+                                value={ts.headline_color || '#FDE047'}
+                                onChange={(e) => updateTextStyle({headline_color: e.target.value})}
+                                style={{width: 26, height: 22, padding: 0, border: 'none', background: 'transparent', cursor: 'pointer'}}
+                              />
+                              {ts.headline_color && (
+                                <button type="button" onClick={() => updateTextStyle({headline_color: ''})} style={{background: 'none', border: 'none', color: '#64748B', cursor: 'pointer', fontSize: 10}}>✕</button>
+                              )}
+                            </label>
+                            <label style={{display: 'flex', alignItems: 'center', gap: 4}}>
+                              สีพื้นหลังป้ายพาดหัว:
+                              <input
+                                type="color"
+                                value={ts.headline_bg_color || '#111827'}
+                                onChange={(e) => updateTextStyle({headline_bg_color: e.target.value})}
+                                style={{width: 26, height: 22, padding: 0, border: 'none', background: 'transparent', cursor: 'pointer'}}
+                              />
+                              {ts.headline_bg_color && (
+                                <button type="button" onClick={() => updateTextStyle({headline_bg_color: ''})} style={{background: 'none', border: 'none', color: '#64748B', cursor: 'pointer', fontSize: 10}}>✕</button>
+                              )}
+                            </label>
+                          </div>
+                          <div style={{fontSize: 10.5, color: '#64748B'}}>
+                            * ข้อความพาดหัวแต่ละฉาก แก้ไขได้ที่ช่อง <strong>&ldquo;พาดหัวบนฉาก&rdquo;</strong> ในการ์ด SCENE ด้านล่าง
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Live Font & Style Preview */}
+                      <div style={{background: 'linear-gradient(135deg, #0F172A 0%, #1E293B 100%)', borderRadius: 6, padding: '10px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12}}>
+                        <div
+                          style={{
+                            fontFamily: headFontObj.css,
+                            fontSize: Math.round(16 * headScale),
+                            fontWeight: 800,
+                            color: ts.headline_color || '#FDE047',
+                            background: ts.headline_bg_color || 'rgba(15, 23, 42, 0.9)',
+                            borderLeft: '4px solid #D49E35',
+                            padding: '5px 12px',
+                            borderRadius: 6,
+                          }}
+                        >
+                          {currentScript.scenes?.[0]?.on_screen_keyword || currentScript.cover?.title || 'ตัวอย่างพาดหัว Headline'}
+                        </div>
+                        <div
+                          style={{
+                            fontFamily: subFontObj.css,
+                            fontSize: Math.round(15 * subScale),
+                            fontWeight: 800,
+                            color: ts.subtitle_color || (subBgMode === 'light' ? '#141414' : '#FFFFFF'),
+                            background:
+                              subBgMode === 'light'
+                                ? '#FFFFFF'
+                                : subBgMode === 'outline' || subBgMode === 'none'
+                                  ? 'transparent'
+                                  : 'rgba(10, 13, 20, 0.9)',
+                            padding: '5px 12px',
+                            borderRadius: 8,
+                            border: subBgMode === 'light' ? '2px solid #141414' : subBgMode === 'dark' || subBgMode === 'theme' ? '1px solid rgba(255,255,255,0.2)' : 'none',
+                            textShadow: subBgMode === 'outline' ? '0 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000' : 'none',
+                          }}
+                        >
+                          ตัวอย่างซับไตเติล{' '}
+                          <span style={{color: ts.subtitle_active_color || '#FACC15'}}>Word-Pop</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {currentScript.scenes.map((sc, idx) => (
                   <div key={sc.id} style={{background: '#0B0F17', border: '1px solid #20293A', borderRadius: 8, padding: 14}}>
@@ -2655,13 +2921,14 @@ export const App: React.FC = () => {
                         <input
                           value={sc.on_screen_keyword || ''}
                           onChange={(e) => updateScene(idx, {on_screen_keyword: e.target.value})}
-                          placeholder="Keyword"
-                          style={{background: '#131822', color: '#D49E35', border: '1px solid #2A354A', borderRadius: 4, padding: '4px 8px', fontSize: 12, width: 140}}
+                          placeholder="พาดหัวบนฉาก (Headline)"
+                          title="ข้อความพาดหัว / Keyword ที่ขึ้นบนฉากนี้"
+                          style={{background: '#131822', color: '#D49E35', border: '1px solid #2A354A', borderRadius: 4, padding: '4px 8px', fontSize: 12, width: 200}}
                         />
                       </div>
                     </div>
 
-                    <label style={{display: 'block', fontSize: 11, color: '#9BA3B4', marginBottom: 4}}>Narration</label>
+                    <label style={{display: 'block', fontSize: 11, color: '#9BA3B4', marginBottom: 4}}>บทพากย์ &amp; ซับไตเติล (Narration / Subtitle Text)</label>
                     <textarea
                       rows={2}
                       value={sc.narration}

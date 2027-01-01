@@ -1,6 +1,6 @@
 import React from 'react';
 import {Img, Loop, OffthreadVideo, interpolate, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
-import {FONTS} from '../fonts';
+import {useTextStyle} from '../TextStyleContext';
 import {SceneItem, THEME_PALETTES} from '../types';
 
 interface RealisticVideoSceneProps {
@@ -28,6 +28,7 @@ export const RealisticVideoScene: React.FC<RealisticVideoSceneProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
+  const textStyle = useTextStyle();
   const P = THEME_PALETTES.realistic_ai_video;
 
   const videoSrc = resolveMedia(scene.video_src);
@@ -125,39 +126,14 @@ export const RealisticVideoScene: React.FC<RealisticVideoSceneProps> = ({
         }}
       />
 
-      {/* Documentary HUD Header */}
-      <div
-        style={{
-          position: 'absolute',
-          top: isVertical ? 90 : 34,
-          left: isVertical ? 52 : 56,
-          right: isVertical ? 52 : 56,
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          fontFamily: FONTS.caption,
-          fontSize: isVertical ? 20 : 18,
-          color: P.mutedText,
-          letterSpacing: '0.12em',
-          textShadow: '0 2px 8px rgba(0,0,0,0.85)',
-        }}
-      >
-        <span>
-          SCENE {String(sceneIndex + 1).padStart(2, '0')} / {String(totalScenes).padStart(2, '0')}
-        </span>
-        <span style={{color: P.accentPrimary}}>
-          {videoSrc ? '● AI LIVE FOOTAGE' : '● ARCHIVE STILL'}
-        </span>
-      </div>
-
-      {/* Documentary Keyword Callout */}
+      {/* Subtitle/Safe-Zone Keyword Callout */}
       {scene.on_screen_keyword ? (
         <div
           style={{
             position: 'absolute',
-            top: isVertical ? 175 : 88,
+            top: isVertical ? 140 : 64,
             left: isVertical ? 52 : 56,
-            background: 'rgba(8, 10, 15, 0.78)',
+            background: textStyle.headlineBgColor || 'rgba(8, 10, 15, 0.78)',
             borderLeft: `5px solid ${P.accentPrimary}`,
             padding: isVertical ? '10px 22px' : '10px 26px',
             borderRadius: '0 8px 8px 0',
@@ -166,10 +142,10 @@ export const RealisticVideoScene: React.FC<RealisticVideoSceneProps> = ({
         >
           <span
             style={{
-              fontFamily: lang === 'th' ? FONTS.th : FONTS.en,
-              fontSize: isVertical ? 32 : 30,
+              fontFamily: textStyle.headlineFontFamily,
+              fontSize: Math.round((isVertical ? 32 : 30) * textStyle.headlineScale),
               fontWeight: 700,
-              color: P.mainText,
+              color: textStyle.headlineColor || P.mainText,
               letterSpacing: '0.04em',
             }}
           >
