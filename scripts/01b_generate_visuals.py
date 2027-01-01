@@ -786,6 +786,31 @@ def format_detailed_guide_prompt(
     )
 
 
+def _classify_economy_shot(
+    sc: dict[str, Any],
+    idx: int,
+    total_scenes: int,
+    video_count: int,
+    max_videos: int,
+) -> tuple[str, str]:
+    if idx == 0:
+        return "video", "ฉากเปิด (Hook) ดึงคนดู 3 วินาทีแรก"
+    if idx == total_scenes - 1:
+        return "video", "ฉากปิดตอน / ทิ้งท้ายให้คนจำและกดติดตาม"
+    if total_scenes >= 4 and idx == total_scenes - 2:
+        return "video", "ฉากไคลแมกซ์ / จุดพีคของเรื่อง"
+    if sc.get("scene_type") == "realistic_ai_video":
+        return "video", "ตั้งค่า Override เป็นฉากวิดีโอสมจริง"
+
+    combined = f"{sc.get('visual_prompt', '')} {sc.get('narration', '')}".lower()
+    pose = str(sc.get("character_pose") or "")
+    has_motion = bool(re.search(r"(ghost|shadow|appear|flicker|creak|open|run|chase|turn|flash|explode|ผี|เงา|ปรากฏ|กระพริบ|เปิดประตู|วิ่ง|หัน|สะดุ้ง|โผล่|พุ่ง)", combined))
+    has_static = bool(re.search(r"(clock|letter|paper|notice|sign|photo|document|logbook|diagram|compare|chart|map|bottle|table|close-up of|นาฬิกา|จดหมาย|กระดาษ|ป้าย|เอกสาร|แผนที่|กราฟ|เปรียบเทียบ|รูปถ่าย)", str(sc.get("visual_prompt", "")).lower()))
+    if video_count < max_videos and (pose in ("run", "shocked") or (has_motion and not has_static)):
+        return "video", "ซีนมีความเคลื่อนไหว/จุดหักมุมสำคัญ"
+    return "image", "ฉากอธิบาย/รายละเอียด ใช้ภาพนิ่ง + ซูม 105%->115% ให้อัตโนมัติ"
+
+
 def write_google_flow_handoff(
     ep_dir: Path,
     ep_id: str,
@@ -798,7 +823,7 @@ def write_google_flow_handoff(
     gemini_key: str,
     primary_ep: dict[str, Any] | None = None,
 ) -> tuple[Path, Path]:
-    """Export pure-English Google Flow prompt queue (google_flow_queue.txt) and shot manifest (google_flow_pack.json)."""
+    """Export pure-English Google Flow queue (all video + smart credit-saving economy mix)."""
     aspect_label = "9:16" if aspect == "9x16" else "16:9"
     cam_hints = {
         "zoom_slow_in": "smooth slow push-in camera",
@@ -808,6 +833,10 @@ def write_google_flow_handoff(
     prefix = str(theme_cfg.get("prompt_prefix") or "").strip()
     queue_lines: list[str] = []
     pack_shots: list[dict[str, Any]] = []
+    total_scenes = len(scenes)
+    max_videos = max(3, min(5, (total_scenes * 45 + 99) // 100)) if total_scenes else 0
+    video_count = 0
+    image_count = 0
 
     for idx, sc in enumerate(scenes, start=1):
         sid = int(sc.get("id", idx))
@@ -819,15 +848,38 @@ def write_google_flow_handoff(
         core_en = ensure_english_generation_prompt(raw_core, en_core, str(sc.get("narration", "")), gemini_key)
         cam_note = cam_hints.get(str(sc.get("camera_movement") or ""), "steady cinematic camera")
         neg = build_scene_negative_prompt(eff_cfg, sc, is_video=True)
-        flow_prompt = f"{eff_prefix} {core_en}, {cam_note}, no embedded text, no subtitles, no watermark, vertical {aspect_label if aspect == '9x16' else 'widescreen 16:9'} framing".strip()
-        flow_prompt = re.sub(r"\s{2,}", " ", flow_prompt)
+        framing = f"vertical {aspect_label} framing" if aspect == "9x16" else "widescreen 16:9 framing"
+        flow_prompt = re.sub(
+            r"\s{2,}",
+            " ",
+            f"{eff_prefix} {core_en}, {cam_note}, no embedded text, no subtitles, no watermark, {framing}".strip(),
+        )
+        img_prompt = re.sub(
+            r"\s{2,}",
+            " ",
+            f"{eff_prefix} {core_en}, crisp high-detail still keyframe composition, no embedded text, no subtitles, no watermark, {framing}".strip(),
+        )
+
+        media_type, reason_th = _classify_economy_shot(sc, idx - 1, total_scenes, video_count, max_videos)
+        if media_type == "video":
+            video_count += 1
+        else:
+            image_count += 1
+
+        target_rel = f"clips/scene_{sid:02d}.mp4" if media_type == "video" else f"images/scene_{sid:02d}.png"
+        target_name = f"scene_{sid:02d}.mp4" if media_type == "video" else f"scene_{sid:02d}.png"
 
         queue_lines.append(flow_prompt)
         pack_shots.append(
             {
                 "scene_id": sid,
-                "target_clip": f"clips/scene_{sid:02d}.mp4",
-                "flow_prompt": flow_prompt,
+                "media_type": media_type,
+                "reason_th": reason_th,
+                "target_clip": target_rel,
+                "target_file": target_name,
+                "flow_prompt": flow_prompt if media_type == "video" else img_prompt,
+                "video_prompt": flow_prompt,
+                "image_prompt": img_prompt,
                 "negative_prompt": neg,
                 "aspect": aspect_label,
                 "style_preset": sc.get("style_preset") or "default",
@@ -838,12 +890,29 @@ def write_google_flow_handoff(
     queue_path = ep_dir / "google_flow_queue.txt"
     queue_path.write_text("\n".join(queue_lines) + "\n", encoding="utf-8")
 
+    savings_pct = round((image_count / total_scenes) * 100) if total_scenes else 0
+    econ_lines = [
+        f"# Google Flow — โหมดประหยัดเครดิต ({ep_id} • {aspect_label})",
+        f"# สรุปแผนที่แนะนำ: เจนวิดีโอ (Veo) {video_count} ช็อต + ภาพนิ่ง (.PNG) {image_count} ภาพ (ประหยัดเครดิตวิดีโอลง ~{savings_pct}%)",
+        "",
+    ]
+    for sh in pack_shots:
+        tag = "🎬 VIDEO (เจนวิดีโอ Veo)" if sh["media_type"] == "video" else "🖼 IMAGE (เจนภาพนิ่ง — ระบบซูม 105%->115% ให้อัตโนมัติ)"
+        econ_lines.append(f"[SCENE {sh['scene_id']:02d}] {tag} | เหตุผล: {sh['reason_th']} | ตั้งชื่อไฟล์: {sh['target_file']}")
+        econ_lines.append(sh["flow_prompt"])
+        econ_lines.append("")
+    econ_path = ep_dir / "google_flow_economy.txt"
+    econ_path.write_text("\n".join(econ_lines), encoding="utf-8")
+
     pack_path = ep_dir / "google_flow_pack.json"
     pack_obj = {
         "episode_id": ep_id,
         "theme_id": theme_id,
         "aspect": aspect_label,
         "flow_url": "https://flow.google.com",
+        "video_count": video_count,
+        "image_count": image_count,
+        "savings_pct": savings_pct,
         "character_sheet_prompt": str(
             (primary_ep or {}).get("character_sheet_prompt")
             or theme_cfg.get("character_ref_template")

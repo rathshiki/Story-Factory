@@ -197,7 +197,8 @@ export const App: React.FC = () => {
   >({});
   const [savingVoiceFile, setSavingVoiceFile] = useState<string>('');
   const [isCopyingFlow, setIsCopyingFlow] = useState<boolean>(false);
-  const [copiedFlowDone, setCopiedFlowDone] = useState<boolean>(false);
+  const [copiedFlowMode, setCopiedFlowMode] = useState<'' | 'economy' | 'all_video'>('');
+  const [lastFlowMode, setLastFlowMode] = useState<'economy' | 'all_video'>('economy');
   const [isBatchUploadingFlow, setIsBatchUploadingFlow] = useState<boolean>(false);
   const [flowQueuePreview, setFlowQueuePreview] = useState<string>('');
   const [pendingDeleteScene, setPendingDeleteScene] = useState<{
@@ -821,11 +822,11 @@ export const App: React.FC = () => {
     }
   };
 
-  const resolveGoogleFlowPack = async () => {
+  const resolveGoogleFlowPack = async (flowMode: 'economy' | 'all_video' = 'economy') => {
     if (!activeEpId) return null;
     const aspect = selectedRatios === '9x16' ? '9x16' : '16x9';
     try {
-      const res = await fetch(`/api/episodes/${activeEpId}/google-flow-pack?aspect=${aspect}`);
+      const res = await fetch(`/api/episodes/${activeEpId}/google-flow-pack?aspect=${aspect}&mode=${flowMode}`);
       const ctype = res.headers.get('content-type') || '';
       if (res.ok && ctype.includes('application/json')) {
         const data = await res.json();
@@ -844,6 +845,7 @@ export const App: React.FC = () => {
       enEp: scriptEn,
       themesList: themes,
       aspect,
+      flowMode,
     });
   };
 
@@ -872,26 +874,35 @@ export const App: React.FC = () => {
     return ok;
   };
 
-  const handleCopyGoogleFlowQueue = async () => {
+  const handleCopyGoogleFlowQueue = async (flowMode: 'economy' | 'all_video' = 'economy') => {
     if (!activeEpId) return;
     setIsCopyingFlow(true);
-    setCopiedFlowDone(false);
+    setCopiedFlowMode('');
+    setLastFlowMode(flowMode);
     try {
       await handleSaveScripts().catch(() => {});
-      const data = await resolveGoogleFlowPack();
+      const data = await resolveGoogleFlowPack(flowMode);
       if (!data || !data.queueText) {
         setStatusMsg('ไม่พบฉากในตอนนี้ กรุณาเลือกหรือสร้างตอนก่อนครับ');
         return;
       }
       setFlowQueuePreview(data.queueText);
       const copied = await copyTextSafe(data.queueText);
-      setCopiedFlowDone(copied);
-      setStatusMsg(
-        copied
-          ? `คัดลอกคิว Prompt ${data.totalScenes} ฉาก (ภาษาอังกฤษล้วน • ${data.aspect}) แล้ว — กดเปิด flow.google.com เพื่อวางเจนคลิปได้เลย!`
-          : 'สร้างคิว Prompt สำเร็จในกล่องพรีวิวด้านซ้ายแล้ว (กด Ctrl+C คัดลอกได้เลย)',
-      );
-      setTimeout(() => setCopiedFlowDone(false), 3000);
+      if (copied) setCopiedFlowMode(flowMode);
+      if (flowMode === 'economy') {
+        setStatusMsg(
+          copied
+            ? `คัดลอก Prompt แบบประหยัดแล้ว: เจนวิดีโอ ${data.videoCount} ช็อต + ภาพนิ่ง ${data.imageCount} ภาพ (ประหยัด ~${data.savingsPct}%)`
+            : `สร้าง Prompt แบบประหยัดแล้ว (วิดีโอ ${data.videoCount} + ภาพ ${data.imageCount}) ดูในกล่องด้านซ้าย`,
+        );
+      } else {
+        setStatusMsg(
+          copied
+            ? `คัดลอกคิว Prompt วิดีโอครบทั้ง ${data.totalScenes} ฉาก (${data.aspect}) แล้ว — กดเปิด flow.google.com ได้เลย!`
+            : 'สร้างคิว Prompt วิดีโอครบทุกฉากแล้ว ดูในกล่องด้านซ้าย',
+        );
+      }
+      setTimeout(() => setCopiedFlowMode(''), 3000);
     } catch (err) {
       setStatusMsg(`Copy Google Flow error: ${(err as Error).message}`);
     } finally {
@@ -899,10 +910,10 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleDownloadGoogleFlowQueue = async () => {
+  const handleDownloadGoogleFlowQueue = async (flowMode: 'economy' | 'all_video' = lastFlowMode) => {
     if (!activeEpId) return;
     try {
-      const data = await resolveGoogleFlowPack();
+      const data = await resolveGoogleFlowPack(flowMode);
       if (!data || !data.queueText) {
         setStatusMsg('ไม่พบฉากในตอนนี้ กรุณาเลือกหรือสร้างตอนก่อนครับ');
         return;
@@ -912,7 +923,10 @@ export const App: React.FC = () => {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${activeEpId}_google_flow_queue.txt`;
+      a.download =
+        flowMode === 'economy'
+          ? `${activeEpId}_google_flow_economy.txt`
+          : `${activeEpId}_google_flow_queue.txt`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -2202,28 +2216,53 @@ export const App: React.FC = () => {
                       เชื่อมคลิปแล้ว {(currentScript?.scenes || []).filter((s) => s.video_src || s.image_src).length}/{currentScript?.scenes?.length || 0} ฉาก
                     </span>
                   </div>
-                  <div style={{display: 'flex', gap: 6, flexWrap: 'wrap'}}>
+                  <div style={{display: 'flex', flexDirection: 'column', gap: 6}}>
                     <button
                       type="button"
-                      onClick={handleCopyGoogleFlowQueue}
+                      onClick={() => handleCopyGoogleFlowQueue('economy')}
                       disabled={!activeEpId || isCopyingFlow}
-                      style={{flex: '1 1 120px', background: copiedFlowDone ? '#14532D' : '#1E283B', color: copiedFlowDone ? '#BBF7D0' : '#38BDF8', border: '1px solid #38BDF8', borderRadius: 5, padding: '6px 8px', fontSize: 11, fontWeight: 700, cursor: 'pointer'}}
+                      title="ระบบจะวิเคราะห์ให้อัตโนมัติว่าฉากไหนควรเป็นวิดีโอ (Hook/จุดเคลื่อนไหว/ไคลแมกซ์/ปิดตอน) และฉากไหนควรเป็นภาพนิ่ง + ซูม 105%->115%"
+                      style={{
+                        width: '100%',
+                        background: copiedFlowMode === 'economy' ? '#14532D' : 'linear-gradient(135deg, #065F46 0%, #0E7490 100%)',
+                        color: '#ECFDF5',
+                        border: '1px solid #34D399',
+                        borderRadius: 5,
+                        padding: '7px 10px',
+                        fontSize: 11.5,
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
                     >
-                      {copiedFlowDone ? '✓ Copied Queue!' : isCopyingFlow ? 'กำลังเตรียมคิว...' : '1. Copy คิว Prompt'}
+                      {copiedFlowMode === 'economy'
+                        ? '✓ Copied Prompt ประหยัดเครดิตแล้ว!'
+                        : isCopyingFlow
+                          ? 'กำลังวิเคราะห์ฉาก...'
+                          : '1A. 💰 Copy Prompt แบบประหยัดเครดิต (ระบุ Video/Image ให้)'}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => window.open('https://flow.google.com', '_blank', 'noopener,noreferrer')}
-                      style={{flex: '1 1 120px', background: '#0F172A', color: '#FACC15', border: '1px solid #D49E35', borderRadius: 5, padding: '6px 8px', fontSize: 11, fontWeight: 700, cursor: 'pointer'}}
-                    >
-                      2. เปิด Google Flow ↗
-                    </button>
+                    <div style={{display: 'flex', gap: 6, flexWrap: 'wrap'}}>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyGoogleFlowQueue('all_video')}
+                        disabled={!activeEpId || isCopyingFlow}
+                        style={{flex: '1 1 120px', background: copiedFlowMode === 'all_video' ? '#14532D' : '#1E283B', color: copiedFlowMode === 'all_video' ? '#BBF7D0' : '#38BDF8', border: '1px solid #38BDF8', borderRadius: 5, padding: '6px 8px', fontSize: 11, fontWeight: 700, cursor: 'pointer'}}
+                      >
+                        {copiedFlowMode === 'all_video' ? '✓ Copied All Video!' : '1B. Copy วิดีโอทุกฉาก'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => window.open('https://flow.google.com', '_blank', 'noopener,noreferrer')}
+                        style={{flex: '1 1 110px', background: '#0F172A', color: '#FACC15', border: '1px solid #D49E35', borderRadius: 5, padding: '6px 8px', fontSize: 11, fontWeight: 700, cursor: 'pointer'}}
+                      >
+                        2. เปิด Google Flow ↗
+                      </button>
+                    </div>
                   </div>
                   <div style={{display: 'flex', gap: 6, flexWrap: 'wrap'}}>
                     {activeEpId && (
                       <button
                         type="button"
-                        onClick={handleDownloadGoogleFlowQueue}
+                        onClick={() => handleDownloadGoogleFlowQueue(lastFlowMode)}
                         style={{background: '#131822', color: '#C8BFA7', border: '1px solid #2A354A', borderRadius: 5, padding: '6px 9px', fontSize: 11, fontWeight: 600, cursor: 'pointer'}}
                       >
                         ⬇ ไฟล์คิว .txt
@@ -2242,9 +2281,9 @@ export const App: React.FC = () => {
                         fontWeight: 700,
                         cursor: isBatchUploadingFlow ? 'wait' : 'pointer',
                       }}
-                      title="เลือกไฟล์ .mp4 ที่ดาวน์โหลดมาจาก Google Flow พร้อมกันหลายไฟล์ (ตั้งชื่อ scene_01, 02 หรือเรียงตามลำดับ)"
+                      title="เลือกไฟล์ .mp4 และ .png จาก Google Flow พร้อมกันหลายไฟล์ได้ทันที (ตั้งชื่อ scene_01, 02 หรือเรียงตามลำดับ)"
                     >
-                      {isBatchUploadingFlow ? 'กำลังอัปโหลดคลิป...' : '3. 📥 อัปโหลดคลิปจาก Flow รวดเดียว (.MP4)'}
+                      {isBatchUploadingFlow ? 'กำลังอัปโหลดไฟล์...' : '3. 📥 อัปโหลดคลิป/ภาพจาก Flow รวดเดียว (.MP4 / .PNG)'}
                       <input
                         type="file"
                         multiple
@@ -2263,7 +2302,7 @@ export const App: React.FC = () => {
                   {flowQueuePreview && (
                     <textarea
                       readOnly
-                      rows={4}
+                      rows={6}
                       value={flowQueuePreview}
                       onFocus={(e) => e.target.select()}
                       style={{width: '100%', boxSizing: 'border-box', background: '#07090E', color: '#93C5FD', border: '1px solid #242E42', borderRadius: 5, padding: 6, fontSize: 10.5, lineHeight: 1.4}}

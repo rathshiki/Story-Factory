@@ -7,6 +7,37 @@ const CAM_HINTS = {
 };
 
 const THAI_CHAR_RE = /[\u0E00-\u0E7F]/;
+const MOTION_CUE_RE = /(ghost|shadow|appear|flicker|creak|open|run|chase|turn|flash|explode|crash|ผี|เงา|ปรากฏ|กระพริบ|เปิดประตู|วิ่ง|หัน|สะดุ้ง|โผล่|พุ่ง|เคลื่อน)/i;
+const STATIC_CUE_RE = /(clock|letter|paper|notice|sign|photo|document|logbook|diagram|compare|chart|map|bottle|table|close-up of|นาฬิกา|จดหมาย|กระดาษ|ป้าย|เอกสาร|แผนที่|กราฟ|เปรียบเทียบ|รูปถ่าย)/i;
+
+function classifyEconomyShot(sc, idx, totalScenes, currentVideoCount, maxVideos) {
+  if (idx === 0) {
+    return {mediaType: 'video', reasonTh: 'ฉากเปิด (Hook) ดึงคนดู 3 วินาทีแรก'};
+  }
+  if (idx === totalScenes - 1) {
+    return {mediaType: 'video', reasonTh: 'ฉากปิดตอน / ทิ้งท้ายให้คนจำและกดติดตาม'};
+  }
+  if (totalScenes >= 4 && idx === totalScenes - 2) {
+    return {mediaType: 'video', reasonTh: 'ฉากไคลแมกซ์ / จุดพีคของเรื่อง'};
+  }
+  if (sc.scene_type === 'realistic_ai_video') {
+    return {mediaType: 'video', reasonTh: 'ตั้งค่า Override เป็นฉากวิดีโอสมจริง'};
+  }
+
+  const combinedText = `${sc.visual_prompt || ''} ${sc.narration || ''}`;
+  const isActionPose = sc.character_pose === 'run' || sc.character_pose === 'shocked';
+  const hasMotionCue = MOTION_CUE_RE.test(combinedText);
+  const hasStaticCue = STATIC_CUE_RE.test(sc.visual_prompt || '');
+
+  if (currentVideoCount < maxVideos && (isActionPose || (hasMotionCue && !hasStaticCue))) {
+    return {mediaType: 'video', reasonTh: 'ซีนมีความเคลื่อนไหว/จุดหักมุมสำคัญ'};
+  }
+
+  if (hasStaticCue) {
+    return {mediaType: 'image', reasonTh: 'ซีนวัตถุ/เอกสาร/ข้อมูล ใช้ภาพนิ่ง + ซูม 105%->115% เนียนและประหยัดกว่า'};
+  }
+  return {mediaType: 'image', reasonTh: 'ฉากอธิบายช่วงกลาง ใช้ภาพนิ่ง + ซูม 105%->115% ให้อัตโนมัติ'};
+}
 
 export function buildGoogleFlowPack({
   epId,
@@ -14,18 +45,24 @@ export function buildGoogleFlowPack({
   enEp = null,
   themesList = [],
   aspect = '16x9',
+  flowMode = 'all_video',
 }) {
   const themeId = primaryEp?.theme_id || 'mystery_25d';
   const themeCfg = themesList.find((t) => t.theme_id === themeId) || {};
   const aspectLabel = aspect === '9x16' ? '9:16' : '16:9';
   const enById = new Map((enEp?.scenes || []).map((sc, i) => [Number(sc.id || i + 1), sc]));
 
+  const scenes = Array.isArray(primaryEp?.scenes) ? primaryEp.scenes : [];
+  const totalScenes = scenes.length;
+  const maxVideos = Math.max(3, Math.min(5, Math.ceil(totalScenes * 0.45)));
+
   const shots = [];
   const queueLines = [];
+  let videoCount = 0;
+  let imageCount = 0;
   let linkedCount = 0;
 
-  const scenes = Array.isArray(primaryEp?.scenes) ? primaryEp.scenes : [];
-  for (let i = 0; i < scenes.length; i += 1) {
+  for (let i = 0; i < totalScenes; i += 1) {
     const sc = scenes[i];
     const sid = Number(sc.id || i + 1);
     const effThemeId = sc.scene_type || themeId;
@@ -55,18 +92,30 @@ export function buildGoogleFlowPack({
 
     const camNote = CAM_HINTS[sc.camera_movement] || 'steady cinematic camera';
     const framing = aspect === '9x16' ? 'vertical 9:16 framing' : 'widescreen 16:9 framing';
-    const flowPrompt = `${rawPrefix} ${core}, ${camNote}, no embedded text, no subtitles, no watermark, ${framing}`
+    const videoPrompt = `${rawPrefix} ${core}, ${camNote}, no embedded text, no subtitles, no watermark, ${framing}`
       .replace(/\s{2,}/g, ' ')
       .trim();
+    const imagePrompt = `${rawPrefix} ${core}, crisp high-detail still keyframe composition, no embedded text, no subtitles, no watermark, ${framing}`
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+
+    const {mediaType, reasonTh} = classifyEconomyShot(sc, i, totalScenes, videoCount, maxVideos);
+    if (mediaType === 'video') videoCount += 1;
+    else imageCount += 1;
 
     const isLinked = Boolean(sc.video_src || sc.image_src);
     if (isLinked) linkedCount += 1;
 
-    queueLines.push(flowPrompt);
+    queueLines.push(videoPrompt);
     shots.push({
       scene_id: sid,
-      target_clip: `clips/scene_${String(sid).padStart(2, '0')}.mp4`,
-      flow_prompt: flowPrompt,
+      media_type: mediaType,
+      reason_th: reasonTh,
+      target_clip: mediaType === 'video' ? `clips/scene_${String(sid).padStart(2, '0')}.mp4` : `images/scene_${String(sid).padStart(2, '0')}.png`,
+      target_file: mediaType === 'video' ? `scene_${String(sid).padStart(2, '0')}.mp4` : `scene_${String(sid).padStart(2, '0')}.png`,
+      flow_prompt: mediaType === 'video' ? videoPrompt : imagePrompt,
+      video_prompt: videoPrompt,
+      image_prompt: imagePrompt,
       negative_prompt: sc.negative_prompt || effTheme?.negative_prompt || '',
       aspect: aspectLabel,
       style_preset: sc.style_preset || 'default',
@@ -75,16 +124,39 @@ export function buildGoogleFlowPack({
     });
   }
 
+  const savingsPct = totalScenes > 0 ? Math.round((imageCount / totalScenes) * 100) : 0;
+  const economyHeader = [
+    `# Google Flow — โหมดประหยัดเครดิต (${epId} • ${aspectLabel})`,
+    `# สรุปแผนที่แนะนำ: เจนวิดีโอ (Veo) ${videoCount} ช็อต + ภาพนิ่ง (.PNG) ${imageCount} ภาพ (ประหยัดเครดิตวิดีโอลง ~${savingsPct}%)`,
+    '',
+  ];
+  const economyBlocks = shots.map((sh) => {
+    const tag = sh.media_type === 'video' ? '🎬 VIDEO (เจนวิดีโอ Veo)' : '🖼 IMAGE (เจนภาพนิ่ง — ระบบซูม 105%->115% ให้อัตโนมัติ)';
+    return [
+      `[SCENE ${String(sh.scene_id).padStart(2, '0')}] ${tag} | เหตุผล: ${sh.reason_th} | ตั้งชื่อไฟล์: ${sh.target_file}`,
+      sh.flow_prompt,
+      '',
+    ].join('\n');
+  });
+  const economyText = [...economyHeader, ...economyBlocks].join('\n');
+  const queueText = flowMode === 'economy' ? economyText : `${queueLines.join('\n')}\n`;
+
   return {
     episode_id: epId,
     theme_id: themeId,
     aspect: aspectLabel,
+    flowMode,
     flow_url: 'https://flow.google.com',
     character_sheet_prompt: String(primaryEp?.character_sheet_prompt || themeCfg?.character_ref_template || '').trim(),
-    queueText: `${queueLines.join('\n')}\n`,
+    queueText,
+    economyText,
+    allVideoText: `${queueLines.join('\n')}\n`,
     prompts: queueLines,
     shots,
+    videoCount,
+    imageCount,
+    savingsPct,
     linkedCount,
-    totalScenes: scenes.length,
+    totalScenes,
   };
 }
