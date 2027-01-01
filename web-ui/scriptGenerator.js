@@ -177,6 +177,8 @@ Return ONLY valid JSON matching this exact structure (no extra commentary):
       "Title Option B (Curiosity / Number)",
       "Title Option C (Plot Twist)"
     ],
+    "post_caption": "Ready-to-post Thai social caption (2 short gripping lines + comment-driving CTA question)",
+    "post_hashtags": "#เรื่องลึกลับ #เล่าเรื่อง #Shorts #TikTok",
     "cover": {
       "title": "Short punchy Thai thumbnail headline (4-8 words)",
       "subtitle": "Short intriguing Thai subtitle",
@@ -207,6 +209,8 @@ Return ONLY valid JSON matching this exact structure (no extra commentary):
       "Title Option B (Curiosity / Number)",
       "Title Option C (Plot Twist)"
     ],
+    "post_caption": "Ready-to-post English social caption (2 short gripping lines + comment-driving CTA question)",
+    "post_hashtags": "#mystery #storytelling #Shorts #TikTok",
     "cover": {
       "title": "SHORT PUNCHY THUMBNAIL TITLE",
       "subtitle": "Short intriguing English subtitle",
@@ -327,6 +331,10 @@ function normalizeEpisodeLang(rawEp, {episodeId, themeId, lang, fallbackTitle}) 
     title,
     ...(rawEp?.character_sheet_prompt ? {character_sheet_prompt: String(rawEp.character_sheet_prompt).trim()} : {}),
     ...(Array.isArray(rawEp?.ab_titles) && rawEp.ab_titles.length > 0 ? {ab_titles: rawEp.ab_titles} : {}),
+    ...(rawEp?.post_title ? {post_title: String(rawEp.post_title).trim()} : {}),
+    ...(rawEp?.post_caption ? {post_caption: String(rawEp.post_caption).trim()} : {}),
+    ...(rawEp?.youtube_description ? {youtube_description: String(rawEp.youtube_description).trim()} : {}),
+    ...(rawEp?.post_hashtags ? {post_hashtags: String(rawEp.post_hashtags).trim()} : {}),
     ...(rawEp?.cover_b && typeof rawEp.cover_b === 'object' ? {cover_b: rawEp.cover_b} : {}),
     bgm:
       rawEp?.bgm ||
@@ -970,5 +978,101 @@ export async function autoDiscoverAndCreateScript({
     modelUsed: research.model,
     th,
     en,
+  };
+}
+
+export async function generatePostPackWithGemini({
+  script,
+  lang = 'th',
+  apiKey,
+  model = DEFAULT_GEMINI_MODEL,
+}) {
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY is not configured in .env.');
+  }
+  if (!script || !Array.isArray(script.scenes) || script.scenes.length === 0) {
+    throw new Error('No episode scenes found to generate Title & Caption.');
+  }
+
+  const storySummary = script.scenes
+    .map((sc) => `Scene ${sc.id}: ${sc.narration}`)
+    .join('\n');
+
+  const prompt =
+    lang === 'th'
+      ? `คุณคือนักคิดคอนเทนต์ YouTube / TikTok / Reels มืออาชีพ ช่วยคิด "Title สำหรับตั้งชื่อคลิป" และ "Caption + Hashtags สำหรับโพสต์ลงโซเชียล" ให้ดึงดูดคนกดดูและคอมเมนต์ที่สุด
+
+ชื่อเรื่องเดิม: ${script.title || ''}
+ธีมภาพ: ${script.theme_id || 'mystery_25d'}
+เนื้อหาบทพากย์:
+${storySummary}
+
+เงื่อนไข:
+- ab_titles: ขอ 3 ชื่อคลิปภาษาไทยต่างมุมกัน (1. ชื่อหลักอ่านปุ๊บรู้เลย, 2. มุมชวนสงสัย/ตัวเลข, 3. มุมหักมุม/ตั้งคำถาม) ห้ามสปอยล์ตอนจบจนหมดลุ้น และไม่ยาวเกิน ~70 ตัวอักษร
+- post_caption: แคปชันสำหรับโพสต์ TikTok / Reels / YouTube Shorts ภาษาไทย 2-3 บรรทัดกระชับ อ่านจบแล้วอยากหยุดดูและคอมเมนต์ตอบคำถามท้ายคลิป (ห้ามใช้สำนวนแข็งๆ แบบหุ่นยนต์)
+- youtube_description: คำอธิบายคลิปสำหรับ YouTube (สรุปเรื่องสั้นๆ ชวนติดตาม + คำถามชวนคุยในคอมเมนต์)
+- post_hashtags: แฮชแท็กภาษาไทย+อังกฤษ 6-8 แท็กที่ตรงหมวดเรื่องและแพลตฟอร์ม (คั่นด้วยช่องว่าง)
+
+ส่งคืนเป็น JSON object เท่านั้น:
+{
+  "ab_titles": ["...", "...", "..."],
+  "post_caption": "...",
+  "youtube_description": "...",
+  "post_hashtags": "#... #..."
+}`
+      : `You are a viral YouTube / TikTok / Reels growth strategist. Create clickable Titles and engaging Post Captions for this short story video.
+
+Original Title: ${script.title || ''}
+Theme: ${script.theme_id || 'mystery_25d'}
+Script:
+${storySummary}
+
+Rules:
+- ab_titles: 3 distinct English titles under 70 chars (1. Clear main hook, 2. Curiosity/Fact, 3. Plot twist/Question)
+- post_caption: Punchy 2-3 line TikTok/Reels/Shorts caption with a comment-triggering CTA question
+- youtube_description: Engaging short YouTube description + comment prompt
+- post_hashtags: 6-8 relevant hashtags separated by spaces
+
+Return ONLY valid JSON:
+{
+  "ab_titles": ["...", "...", "..."],
+  "post_caption": "...",
+  "youtube_description": "...",
+  "post_hashtags": "#... #..."
+}`;
+
+  const res = await callGeminiGenerateContent({
+    apiKey,
+    model,
+    payload: {
+      contents: [{parts: [{text: prompt}]}],
+      generationConfig: {
+        temperature: 0.75,
+        responseMimeType: 'application/json',
+      },
+    },
+  });
+  if (!res.ok) {
+    throw new Error(`Gemini API error (${res.status}): ${res.errText}`);
+  }
+  const rawOut = res.data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!rawOut) {
+    throw new Error('Gemini returned empty Title & Caption output.');
+  }
+  const parsed = JSON.parse(stripCodeFences(rawOut));
+  const ab_titles = Array.isArray(parsed?.ab_titles)
+    ? parsed.ab_titles.map((t) => String(t || '').trim()).filter(Boolean).slice(0, 3)
+    : [];
+  const post_title = ab_titles[0] || String(script.title || '').trim();
+  const post_caption = String(parsed?.post_caption || '').trim();
+  const youtube_description = String(parsed?.youtube_description || post_caption).trim();
+  const post_hashtags = String(parsed?.post_hashtags || '').trim();
+
+  return {
+    ab_titles,
+    post_title,
+    post_caption,
+    youtube_description,
+    post_hashtags,
   };
 }

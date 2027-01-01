@@ -9,6 +9,7 @@ import {MYSTERY_TOPICS, buildEpisodeFromTemplate} from './topicTemplates.js';
 import {
   autoDiscoverAndCreateScript,
   buildScriptPrompt,
+  generatePostPackWithGemini,
   generateScriptWithGemini,
   humanizeScriptWithGemini,
   loadEnvConfig,
@@ -17,6 +18,7 @@ import {
   researchTopicsWithGemini,
   saveEnvConfig,
 } from './scriptGenerator.js';
+import {buildDefaultPostPack} from './postPack.js';
 import {applyThemePromptsToScript} from './promptFormatter.js';
 import {buildGoogleFlowPack} from './googleFlowPack.js';
 import {ALLOWED_VOICE_FILE_RE, buildVoiceExportMetadata} from './voiceExport.js';
@@ -749,6 +751,64 @@ app.post('/api/episodes/:id/humanize', async (req, res) => {
       model: cfg.geminiModel,
     });
     res.json({ok: true, script: humanized});
+  } catch (err) {
+    res.status(400).json({error: err.message});
+  }
+});
+
+app.post('/api/episodes/:id/generate-post-copy', async (req, res) => {
+  try {
+    const epId = req.params.id;
+    const {lang = 'th', mode = 'free', script: incomingScript} = req.body || {};
+    const epDir = path.join(OUTPUT_DIR, epId);
+    const epPath = path.join(epDir, `episode_${lang}.json`);
+
+    let targetScript = incomingScript;
+    if (!targetScript && existsSync(epPath)) {
+      targetScript = JSON.parse(await fs.readFile(epPath, 'utf-8'));
+    }
+    if (!targetScript) {
+      return res.status(404).json({error: `Episode ${lang.toUpperCase()} JSON not found.`});
+    }
+
+    let postPack;
+    if (mode === 'save') {
+      postPack = buildDefaultPostPack(targetScript, lang);
+    } else if (mode === 'gemini') {
+      const cfg = await loadEnvConfig(ROOT_DIR);
+      postPack = await generatePostPackWithGemini({
+        script: targetScript,
+        lang,
+        apiKey: cfg.geminiApiKey,
+        model: cfg.geminiModel,
+      });
+    } else {
+      // Force fresh free regeneration from current scenes when user explicitly clicks Regenerate Free.
+      const cleanEp = {
+        ...targetScript,
+        post_title: '',
+        post_caption: '',
+        post_hashtags: '',
+      };
+      postPack = buildDefaultPostPack(cleanEp, lang);
+    }
+
+    const updatedScript = {
+      ...targetScript,
+      ab_titles: postPack.ab_titles?.length ? postPack.ab_titles : targetScript.ab_titles,
+      post_title: postPack.post_title,
+      post_caption: postPack.post_caption,
+      youtube_description: postPack.youtube_description,
+      post_hashtags: postPack.post_hashtags,
+    };
+
+    if (existsSync(epDir)) {
+      await fs.writeFile(epPath, JSON.stringify(updatedScript, null, 2), 'utf-8');
+      await runStep(resolvePythonCmd(), ['scripts/04_generate_publish_pack.py', '--dir', epDir], ROOT_DIR, () => {});
+      triggerAutoGdriveSync('data');
+    }
+
+    res.json({ok: true, postPack, script: updatedScript});
   } catch (err) {
     res.status(400).json({error: err.message});
   }

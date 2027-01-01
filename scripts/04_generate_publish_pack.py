@@ -62,6 +62,86 @@ def build_cover_b_props(ep_dir: Path, lang: str, ep: dict[str, Any], ab_titles: 
     return out_b
 
 
+THEME_HASHTAGS: dict[str, dict[str, str]] = {
+    "mystery_25d": {
+        "th": "#เรื่องลึกลับ #ปริศนา #คดีปริศนา #เล่าเรื่อง #Shorts #TikTok #YouTubeShorts",
+        "en": "#mystery #unsolved #truecrime #storytelling #Shorts #TikTok",
+    },
+    "stick_horror": {
+        "th": "#เรื่องผี #เรื่องหลอน #เล่าเรื่องผี #ตำนานหลอน #Shorts #TikTok",
+        "en": "#ghoststory #horrorstory #creepy #folklore #Shorts #TikTok",
+    },
+    "kid_doodle": {
+        "th": "#เล่าเรื่อง #การ์ตูนวาดมือ #เรื่องเล่า #รู้หรือไม่ #Shorts #TikTok",
+        "en": "#storytime #doodle #animation #didyouknow #Shorts #TikTok",
+    },
+    "stick_figure": {
+        "th": "#ความรู้รอบตัว #เล่าเรื่อง #อธิบายให้เข้าใจง่าย #สาระน่ารู้ #Shorts #TikTok",
+        "en": "#explainer #facts #didyouknow #learning #Shorts #TikTok",
+    },
+    "realistic_ai_video": {
+        "th": "#สารคดีสั้น #เรื่องจริง #เล่าเรื่อง #ภาพยนตร์สั้น #Shorts #TikTok",
+        "en": "#documentary #cinematic #truestory #filmmaking #Shorts #TikTok",
+    },
+    "manga_bw": {
+        "th": "#มังงะ #เล่าเรื่องมังงะ #อนิเมะ #เรื่องลึกลับ #Shorts #TikTok",
+        "en": "#manga #anime #darkfantasy #storytelling #Shorts #TikTok",
+    },
+    "motion_explainer": {
+        "th": "#สาระน่ารู้ #ความรู้รอบตัว #เทคนิค #ความรู้ #Shorts #TikTok",
+        "en": "#explainer #science #tech #knowledge #Shorts #TikTok",
+    },
+    "comic_meme": {
+        "th": "#การ์ตูนตลก #มีม #ฮาๆ #อนิเมชั่น #Shorts #TikTok",
+        "en": "#comedy #meme #funnyanimation #relatable #Shorts #TikTok",
+    },
+    "history_map": {
+        "th": "#ประวัติศาสตร์ #เล่าเรื่องประวัติศาสตร์ #สารคดี #Shorts #TikTok",
+        "en": "#history #historical #worldhistory #mapanimation #Shorts #TikTok",
+    },
+}
+
+
+def build_post_caption(ep: dict[str, Any], lang: str, ab_titles: list[str]) -> tuple[str, str, str]:
+    theme_id = str(ep.get("theme_id") or "mystery_25d")
+    default_tags = THEME_HASHTAGS.get(theme_id, THEME_HASHTAGS["mystery_25d"]).get(
+        lang, "#เรื่องลึกลับ #เล่าเรื่อง #Shorts"
+    )
+    hashtags = str(ep.get("post_hashtags") or "").strip() or default_tags
+    post_title = str(ep.get("post_title") or "").strip() or (ab_titles[0] if ab_titles else "")
+
+    saved_caption = str(ep.get("post_caption") or "").strip()
+    scenes = ep.get("scenes") or []
+    hook = str(scenes[0].get("narration", "")).strip() if scenes else ""
+    outro = str(scenes[-1].get("narration", "")).strip() if len(scenes) > 1 else ""
+
+    if saved_caption:
+        short_caption = saved_caption
+    else:
+        cta = (
+            "👇 คอมเมนต์บอกหน่อยว่าคุณคิดยังไงกับเรื่องนี้! กดติดตามไว้จะได้ไม่พลาดตอนหน้า"
+            if lang == "th"
+            else "👇 Drop your thoughts in the comments & follow for the next story!"
+        )
+        parts = [p for p in (hook, outro if outro and outro != hook else "", cta) if p]
+        short_caption = "\n\n".join(parts)
+
+    saved_yt = str(ep.get("youtube_description") or "").strip()
+    if saved_yt:
+        yt_description = saved_yt
+    else:
+        yt_parts = [p for p in (hook, outro if outro and outro != hook else "") if p]
+        yt_cta = (
+            f"📌 ชื่อเรื่อง: {post_title}\n💬 คิดเห็นยังไงกับเรื่องนี้ คอมเมนต์พูดคุยกันด้านล่างได้เลยครับ/ค่ะ!"
+            if lang == "th"
+            else f"📌 Episode: {post_title}\n💬 What do you think really happened? Share your thoughts below!"
+        )
+        yt_parts.append(yt_cta)
+        yt_parts.append(hashtags)
+        yt_description = "\n\n".join(yt_parts)
+    return post_title, short_caption, f"{yt_description}\n\n{hashtags}" if hashtags not in yt_description else yt_description
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate publish_pack.md and A/B cover B props.")
     parser.add_argument("--dir", required=True, help="Episode directory (e.g. output/ep_001)")
@@ -81,29 +161,32 @@ def main() -> None:
         build_cover_b_props(ep_dir, lang, ep, ab_titles)
 
         theme_id = ep.get("theme_id", "mystery_25d")
-        scenes = ep.get("scenes", [])
-        hook = str(scenes[0].get("narration", "")) if scenes else ""
-        tags = (
-            "#เรื่องลึกลับ #เล่าเรื่อง #สารคดีสั้น #Shorts #YouTube"
-            if lang == "th"
-            else "#mystery #documentary #storytelling #shorts #facts"
-        )
+        post_title, short_caption, yt_description = build_post_caption(ep, lang, ab_titles)
+        tags = str(ep.get("post_hashtags") or "").strip() or THEME_HASHTAGS.get(
+            theme_id, THEME_HASHTAGS["mystery_25d"]
+        ).get(lang, "#Shorts #TikTok")
 
         lines.extend(
             [
                 f"## {lang.upper()} Release (`theme: {theme_id}`)",
+                "",
+                "### Posting Title (Ready to Copy)",
+                f"{post_title}",
                 "",
                 "### A/B Title Ideas (YouTube Test & Compare)",
                 f"- **Title A (Main):** {ab_titles[0]}",
                 f"- **Title B (Curiosity / Alt):** {ab_titles[1]}",
                 f"- **Title C (Angle / Hook):** {ab_titles[2]}",
                 "",
-                "### Video Description",
-                f"{hook}",
+                "### Post Caption (TikTok / Reels / YouTube Shorts)",
+                short_caption,
+                "",
+                f"{tags}",
+                "",
+                "### YouTube Video Description",
+                yt_description,
                 "",
                 f"Cover A: `cover_{lang}_16x9.png` | Cover B (A/B Test): `cover_{lang}_16x9_B.png`",
-                "",
-                f"**Hashtags:** {tags} #{theme_id}",
                 "",
             ]
         )

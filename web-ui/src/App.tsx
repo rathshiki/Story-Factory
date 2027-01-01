@@ -6,6 +6,7 @@ import {
 } from '../promptFormatter.js';
 import {buildGoogleFlowPack} from '../googleFlowPack.js';
 import {mergeAndRemoveScene} from '../sceneUtils.js';
+import {buildDefaultPostPack, buildYoutubeDescription} from '../postPack.js';
 
 interface CredibilitySource {
   title: string;
@@ -98,6 +99,11 @@ interface EpisodeScript {
   theme_id?: string;
   title: string;
   bgm?: string;
+  ab_titles?: string[];
+  post_title?: string;
+  post_caption?: string;
+  youtube_description?: string;
+  post_hashtags?: string;
   cover: {
     title: string;
     subtitle: string;
@@ -202,6 +208,9 @@ export const App: React.FC = () => {
   const [lastFlowMode, setLastFlowMode] = useState<'economy' | 'all_video'>('economy');
   const [isBatchUploadingFlow, setIsBatchUploadingFlow] = useState<boolean>(false);
   const [flowQueuePreview, setFlowQueuePreview] = useState<string>('');
+  const [postPlatformMode, setPostPlatformMode] = useState<'short' | 'youtube'>('short');
+  const [isGeneratingPostCopy, setIsGeneratingPostCopy] = useState<boolean>(false);
+  const [copiedPostKey, setCopiedPostKey] = useState<'' | 'title' | 'caption' | 'all'>('');
   const [pendingDeleteScene, setPendingDeleteScene] = useState<{
     index: number;
     sceneId: number;
@@ -1058,6 +1067,76 @@ export const App: React.FC = () => {
 
   const currentScript = activeLangTab === 'th' ? scriptTh : scriptEn;
   const setCurrentScript = activeLangTab === 'th' ? setScriptTh : setScriptEn;
+  const effectivePostPack = currentScript ? buildDefaultPostPack(currentScript, activeLangTab) : null;
+  const activeYoutubeDesc =
+    currentScript && effectivePostPack
+      ? String(currentScript.youtube_description || '').trim() ||
+        buildYoutubeDescription(currentScript, activeLangTab, effectivePostPack.post_hashtags)
+      : '';
+
+  const handlePostCopyAction = async (mode: 'free' | 'gemini' | 'save') => {
+    if (!activeEpId || !currentScript) return;
+    if (mode === 'gemini' && !hasGeminiKey) {
+      setShowApiSettings(true);
+      setStatusMsg('กรุณาใส่ GEMINI_API_KEY ก่อนใช้โหมด Gemini คิด Title & Caption (หรือกด "สร้างใหม่ฟรี 0฿")');
+      return;
+    }
+    setIsGeneratingPostCopy(true);
+    try {
+      const res = await fetch(`/api/episodes/${activeEpId}/generate-post-copy`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({lang: activeLangTab, mode, script: currentScript}),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setStatusMsg(`สร้าง Title & Caption ไม่สำเร็จ: ${data.error || 'unknown error'}`);
+        return;
+      }
+      setCurrentScript(data.script);
+      await loadEpisodeDetail(activeEpId);
+      setStatusMsg(
+        mode === 'save'
+          ? 'บันทึก Title & Caption และอัปเดต publish_pack.md แล้ว!'
+          : mode === 'gemini'
+            ? `ให้ Gemini คิด Title & Caption (${activeLangTab.toUpperCase()}) เสร็จแล้ว!`
+            : `สร้าง Title & Caption ฟรี (0฿) สำหรับโพสต์คลิปเรียบร้อย!`,
+      );
+    } catch (err) {
+      setStatusMsg(`Error: ${(err as Error).message}`);
+    } finally {
+      setIsGeneratingPostCopy(false);
+    }
+  };
+
+  const handleCopyPostText = async (kind: 'title' | 'caption' | 'all') => {
+    if (!effectivePostPack) return;
+    const titleText = effectivePostPack.post_title;
+    const bodyText = postPlatformMode === 'youtube' ? activeYoutubeDesc : effectivePostPack.post_caption;
+    const tagsText = effectivePostPack.post_hashtags;
+    const captionWithTags =
+      postPlatformMode === 'youtube'
+        ? bodyText
+        : [bodyText, tagsText].filter(Boolean).join('\n\n');
+    const payload =
+      kind === 'title'
+        ? titleText
+        : kind === 'caption'
+          ? captionWithTags
+          : `${titleText}\n\n${captionWithTags}`;
+    const ok = await copyTextSafe(payload);
+    if (ok) {
+      setCopiedPostKey(kind);
+      setStatusMsg(
+        kind === 'title'
+          ? 'คัดลอก Title สำหรับโพสต์แล้ว!'
+          : kind === 'caption'
+            ? 'คัดลอก Caption + Hashtags แล้ว!'
+            : 'คัดลอก Title + Caption + Hashtags ทั้งหมดแล้ว!',
+      );
+      setTimeout(() => setCopiedPostKey((cur) => (cur === kind ? '' : cur)), 2500);
+    }
+  };
 
   const updateScene = (index: number, patch: Partial<Scene>) => {
     if (!currentScript) return;
@@ -2709,6 +2788,212 @@ export const App: React.FC = () => {
                 </a>
               )}
             </div>
+
+            {currentScript && effectivePostPack && (
+              <div style={{background: '#0A0D14', border: '1px solid #D49E35', borderRadius: 10, padding: 16, marginBottom: 18}}>
+                <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12}}>
+                  <div>
+                    <div style={{fontSize: 14, fontWeight: 800, color: '#FDE68A'}}>
+                      📣 Title &amp; Caption สำหรับเวลาโพสต์ ({activeLangTab.toUpperCase()})
+                    </div>
+                    <div style={{fontSize: 11.5, color: '#9BA3B4', marginTop: 2}}>
+                      เลือก/แก้ชื่อคลิปและแคปชันพร้อมแฮชแท็ก แล้วกด Copy ไปวางตอนลง TikTok / YouTube / Reels ได้เลย
+                    </div>
+                  </div>
+                  <div style={{display: 'flex', gap: 6, flexWrap: 'wrap'}}>
+                    <button
+                      type="button"
+                      onClick={() => handlePostCopyAction('free')}
+                      disabled={isGeneratingPostCopy}
+                      style={{background: '#0F2419', color: '#4ADE80', border: '1px solid #22C55E', borderRadius: 6, padding: '6px 10px', fontSize: 11.5, fontWeight: 700, cursor: 'pointer'}}
+                    >
+                      ✨ สร้างใหม่ฟรี (0฿)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handlePostCopyAction('gemini')}
+                      disabled={isGeneratingPostCopy}
+                      style={{background: '#1E283B', color: '#38BDF8', border: '1px solid #38BDF8', borderRadius: 6, padding: '6px 10px', fontSize: 11.5, fontWeight: 700, cursor: 'pointer'}}
+                    >
+                      {isGeneratingPostCopy ? 'กำลังคิด...' : '⚡ ให้ Gemini คิดให้ไวรัล'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handlePostCopyAction('save')}
+                      disabled={isGeneratingPostCopy}
+                      style={{background: '#2B2212', color: '#FDE68A', border: '1px solid #D49E35', borderRadius: 6, padding: '6px 10px', fontSize: 11.5, fontWeight: 700, cursor: 'pointer'}}
+                    >
+                      💾 บันทึก
+                    </button>
+                  </div>
+                </div>
+
+                <div style={{marginBottom: 12}}>
+                  <div style={{fontSize: 11.5, color: '#9BA3B4', marginBottom: 6}}>
+                    ตัวเลือก Title (คลิกเพื่อเลือกใช้):
+                  </div>
+                  <div style={{display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8}}>
+                    {effectivePostPack.ab_titles.map((t, idx) => {
+                      const isPicked = effectivePostPack.post_title === t;
+                      const label = idx === 0 ? 'A (หลัก)' : idx === 1 ? 'B (ชวนสงสัย)' : 'C (หักมุม)';
+                      return (
+                        <button
+                          key={`${idx}-${t}`}
+                          type="button"
+                          onClick={() => setCurrentScript({...currentScript, post_title: t})}
+                          style={{
+                            textAlign: 'left',
+                            background: isPicked ? '#3B2F15' : '#131822',
+                            color: isPicked ? '#FDE68A' : '#CBD5E1',
+                            border: `1px solid ${isPicked ? '#D49E35' : '#242E42'}`,
+                            borderRadius: 6,
+                            padding: '5px 10px',
+                            fontSize: 11.5,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <strong style={{color: '#D49E35'}}>{label}:</strong> {t}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div style={{display: 'flex', gap: 8, alignItems: 'center'}}>
+                    <input
+                      type="text"
+                      value={currentScript.post_title ?? effectivePostPack.post_title}
+                      onChange={(e) => setCurrentScript({...currentScript, post_title: e.target.value})}
+                      placeholder="ชื่อคลิปสำหรับโพสต์ (Title)..."
+                      style={{flex: 1, background: '#131822', color: '#F3EFE0', border: '1px solid #2A3548', borderRadius: 6, padding: '8px 10px', fontSize: 13, fontWeight: 700}}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleCopyPostText('title')}
+                      style={{
+                        background: copiedPostKey === 'title' ? '#14532D' : '#1E283B',
+                        color: copiedPostKey === 'title' ? '#BBF7D0' : '#E2E8F0',
+                        border: '1px solid #38BDF8',
+                        borderRadius: 6,
+                        padding: '8px 12px',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {copiedPostKey === 'title' ? '✓ คัดลอก Title แล้ว' : '📋 Copy Title'}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, flexWrap: 'wrap', gap: 6}}>
+                    <div style={{display: 'flex', gap: 6}}>
+                      <button
+                        type="button"
+                        onClick={() => setPostPlatformMode('short')}
+                        style={{
+                          background: postPlatformMode === 'short' ? '#0E7490' : '#131822',
+                          color: postPlatformMode === 'short' ? '#FFFFFF' : '#9BA3B4',
+                          border: '1px solid #2A3548',
+                          borderRadius: 5,
+                          padding: '4px 10px',
+                          fontSize: 11.5,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        📱 Caption สั้น (TikTok / Reels / Shorts)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPostPlatformMode('youtube')}
+                        style={{
+                          background: postPlatformMode === 'youtube' ? '#991B1B' : '#131822',
+                          color: postPlatformMode === 'youtube' ? '#FFFFFF' : '#9BA3B4',
+                          border: '1px solid #2A3548',
+                          borderRadius: 5,
+                          padding: '4px 10px',
+                          fontSize: 11.5,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        ▶ YouTube Description (ยาว + แหล่งอ้างอิง)
+                      </button>
+                    </div>
+                  </div>
+                  <textarea
+                    rows={postPlatformMode === 'youtube' ? 6 : 4}
+                    value={
+                      postPlatformMode === 'youtube'
+                        ? (currentScript.youtube_description ?? activeYoutubeDesc)
+                        : (currentScript.post_caption ?? effectivePostPack.post_caption)
+                    }
+                    onChange={(e) => {
+                      if (postPlatformMode === 'youtube') {
+                        setCurrentScript({...currentScript, youtube_description: e.target.value});
+                      } else {
+                        setCurrentScript({...currentScript, post_caption: e.target.value});
+                      }
+                    }}
+                    style={{
+                      width: '100%',
+                      boxSizing: 'border-box',
+                      background: '#131822',
+                      color: '#E2E8F0',
+                      border: '1px solid #2A3548',
+                      borderRadius: 6,
+                      padding: 10,
+                      fontSize: 12.5,
+                      lineHeight: 1.5,
+                      resize: 'vertical',
+                      marginBottom: 8,
+                    }}
+                  />
+                  <div style={{display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap'}}>
+                    <input
+                      type="text"
+                      value={currentScript.post_hashtags ?? effectivePostPack.post_hashtags}
+                      onChange={(e) => setCurrentScript({...currentScript, post_hashtags: e.target.value})}
+                      placeholder="#Hashtags..."
+                      style={{flex: '1 1 260px', background: '#131822', color: '#93C5FD', border: '1px solid #2A3548', borderRadius: 6, padding: '7px 10px', fontSize: 12}}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleCopyPostText('caption')}
+                      style={{
+                        background: copiedPostKey === 'caption' ? '#14532D' : '#1E283B',
+                        color: copiedPostKey === 'caption' ? '#BBF7D0' : '#38BDF8',
+                        border: '1px solid #38BDF8',
+                        borderRadius: 6,
+                        padding: '7px 12px',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {copiedPostKey === 'caption' ? '✓ คัดลอก Caption แล้ว' : '📋 Copy Caption + Tags'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyPostText('all')}
+                      style={{
+                        background: copiedPostKey === 'all' ? '#14532D' : '#D49E35',
+                        color: copiedPostKey === 'all' ? '#BBF7D0' : '#0A0D14',
+                        border: 'none',
+                        borderRadius: 6,
+                        padding: '7px 14px',
+                        fontSize: 12,
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {copiedPostKey === 'all' ? '✓ คัดลอกทั้งหมดแล้ว!' : '📋 Copy Title + Caption'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
             {epFiles.some((f) => f.endsWith('.mp3') || f.endsWith('.wav')) && (
               <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 12, marginBottom: 16}}>
                 {epFiles
