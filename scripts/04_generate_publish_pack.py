@@ -103,6 +103,18 @@ THEME_HASHTAGS: dict[str, dict[str, str]] = {
         "th": "#Roblox #Minecraft #3Dการ์ตูน #เล่าเรื่อง #Shorts #TikTok",
         "en": "#Roblox #Minecraft #blocky3d #animation #Shorts #TikTok",
     },
+    "claymation_3d": {
+        "th": "#ดินน้ำมัน #สต็อปโมชัน #3Dปั้นมือ #เล่าเรื่อง #Shorts #TikTok",
+        "en": "#claymation #stopmotion #3danimation #storytelling #Shorts #TikTok",
+    },
+    "pixel_retro": {
+        "th": "#PixelArt #เกมเก่า #8Bit #เล่าเรื่อง #Shorts #TikTok",
+        "en": "#pixelart #8bit #retrogaming #animation #Shorts #TikTok",
+    },
+    "vhs_analog": {
+        "th": "#AnalogHorror #VHS90s #เรื่องหลอน #เรื่องลึกลับ #Shorts #TikTok",
+        "en": "#analoghorror #vhs #90shorror #foundfootage #Shorts #TikTok",
+    },
 }
 
 

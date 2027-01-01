@@ -1,0 +1,37 @@
+{
+  "theme_id": "vhs_analog",
+  "name": "VHS 90s / Analog Horror (เทปเก่าหลอน)",
+  "description": "Distorted 1990s CRT camcorder & analog horror tape aesthetic with scanlines, chromatic RGB bleed, tracking noise, shadowy silhouettes, and non-gore suspense.",
+  "style": "vhs_90s_analog_horror",
+  "visual_concept": "90s Camcorder Static, Scanlines & Analog Suspense",
+  "palette": {
+    "background": "#050709",
+    "surface": "#0B1118",
+    "phosphor_green": "#4ADE80",
+    "tape_cyan": "#38BDF8",
+    "warning_red": "#EF4444",
+    "amber": "#F59E0B",
+    "main_text": "#E2E8F0",
+    "muted_text": "#94A3B8"
+  },
+  "fonts": {
+    "th": "Chakra Petch",
+    "en": "Courier Prime",
+    "caption": "Courier Prime"
+  },
+  "motion": {
+    "fps": 30,
+    "animation_style": "analog_tape_glitch",
+    "camera_movements": ["zoom_slow_in", "pan_right_tilt", "zoom_out_reveal"]
+  },
+  "tts": {
+    "th": {"voice": "th-TH-NiwatNeural", "rate": "-6%", "pitch": "-5Hz"},
+    "en": {"voice": "en-US-ChristopherNeural", "rate": "-6%", "pitch": "-4Hz"}
+  },
+  "default_bgm": "creepy_ambient",
+  "supports_ai_video": true,
+  "prompt_prefix": "Eerie 1990s VHS camcorder analog horror footage, CRT television scanlines, chromatic aberration RGB split, heavy film grain, dark dimly lit hallway or liminal interior, distant shadowy silhouette, uncanny suspense, no blood, no gore, no embedded text,",
+  "detailed_style_prompt": "Chilling 1990s VHS analog horror aesthetic inspired by lost found-footage tapes and CRT broadcast intrusions. Moody dark greenish-blue low-light shadows (#050709 / #0B1118), subtle RGB chromatic bleed, magnetic tape tracking lines, uncanny liminal architecture (empty school corridor, dim attic stairs, flickering CRT hallway), and an enigmatic dark silhouette or obscured figure with zero graphic horror, zero blood, zero gore, and no embedded dates/text.",
+  "continuity_rule": "Keep the EXACT same 1990s VHS tape grain, CRT chromatic aberration, dim phosphor color grade, and eerie silhouette atmosphere as the most recently generated scene/image above (คุมเกรนเทป VHS ยุค 90s โทนสีจอ CRT และบรรยากาศเงามืดหลอนๆ ให้เหมือนอันที่เจนล่าสุดทุกฉาก).",
+  "negative_prompt": "blood, gore, wound, monster teeth, modern 4K crispness, bright cheerful colors, anime, cute cartoon, text, timestamp, subtitles, watermark"
+}

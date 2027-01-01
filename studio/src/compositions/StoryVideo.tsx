@@ -1,16 +1,19 @@
 import React from 'react';
 import {Audio, Sequence, staticFile, useVideoConfig} from 'remotion';
 import {Blocky3DScene} from '../components/Blocky3DScene';
+import {ClaymationScene} from '../components/ClaymationScene';
 import {ComicMemeScene} from '../components/ComicMemeScene';
 import {EvidenceBoardScene} from '../components/EvidenceBoardScene';
 import {HistoryMapScene} from '../components/HistoryMapScene';
 import {KidDoodleScene} from '../components/KidDoodleScene';
 import {MangaBWScene} from '../components/MangaBWScene';
 import {MotionExplainerScene} from '../components/MotionExplainerScene';
+import {PixelRetroScene} from '../components/PixelRetroScene';
 import {RealisticVideoScene} from '../components/RealisticVideoScene';
 import {StickFigureScene} from '../components/StickFigureScene';
 import {StickHorrorScene} from '../components/StickHorrorScene';
 import {SubtitleBar} from '../components/SubtitleBar';
+import {VHSAnalogScene} from '../components/VHSAnalogScene';
 import {TextStyleProvider} from '../TextStyleContext';
 import {EpisodeProps, THEME_PALETTES, ThemeId} from '../types';
 
@@ -40,7 +43,13 @@ export const StoryVideo: React.FC<EpisodeProps> = (props) => {
                   ? THEME_PALETTES.history_map.background
                   : episodeTheme === 'blocky_3d'
                     ? THEME_PALETTES.blocky_3d.background
-                    : THEME_PALETTES.mystery_25d.background;
+                    : episodeTheme === 'claymation_3d'
+                      ? THEME_PALETTES.claymation_3d.background
+                      : episodeTheme === 'pixel_retro'
+                        ? THEME_PALETTES.pixel_retro.background
+                        : episodeTheme === 'vhs_analog'
+                          ? THEME_PALETTES.vhs_analog.background
+                          : THEME_PALETTES.mystery_25d.background;
 
   let fallbackCursorFrames = 0;
 
@@ -147,6 +156,33 @@ export const StoryVideo: React.FC<EpisodeProps> = (props) => {
               />
             ) : sceneTheme === 'blocky_3d' ? (
               <Blocky3DScene
+                scene={scene}
+                sceneIndex={idx}
+                totalScenes={scenes.length}
+                lang={props.lang}
+                isVertical={isVertical}
+                durationInFrames={durationFrames}
+              />
+            ) : sceneTheme === 'claymation_3d' ? (
+              <ClaymationScene
+                scene={scene}
+                sceneIndex={idx}
+                totalScenes={scenes.length}
+                lang={props.lang}
+                isVertical={isVertical}
+                durationInFrames={durationFrames}
+              />
+            ) : sceneTheme === 'pixel_retro' ? (
+              <PixelRetroScene
+                scene={scene}
+                sceneIndex={idx}
+                totalScenes={scenes.length}
+                lang={props.lang}
+                isVertical={isVertical}
+                durationInFrames={durationFrames}
+              />
+            ) : sceneTheme === 'vhs_analog' ? (
+              <VHSAnalogScene
                 scene={scene}
                 sceneIndex={idx}
                 totalScenes={scenes.length}

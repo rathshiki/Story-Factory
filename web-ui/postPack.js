@@ -43,6 +43,18 @@ const THEME_TAGS = {
     th: ['#Roblox', '#Minecraft', '#3Dการ์ตูน', '#เล่าเรื่อง'],
     en: ['#Roblox', '#Minecraft', '#blocky3d', '#lowpoly'],
   },
+  claymation_3d: {
+    th: ['#ดินน้ำมัน', '#สต็อปโมชัน', '#3Dปั้นมือ', '#เล่าเรื่อง'],
+    en: ['#claymation', '#stopmotion', '#plasticine', '#3danimation'],
+  },
+  pixel_retro: {
+    th: ['#PixelArt', '#เกมเก่า', '#8Bit', '#เล่าเรื่อง'],
+    en: ['#pixelart', '#8bit', '#retrogaming', '#pixelanimation'],
+  },
+  vhs_analog: {
+    th: ['#AnalogHorror', '#VHS90s', '#เรื่องหลอน', '#เรื่องลึกลับ'],
+    en: ['#analoghorror', '#vhs', '#foundfootage', '#90s'],
+  },
 };
 
 const PLATFORM_TAGS = {

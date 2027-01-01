@@ -105,7 +105,8 @@ export const SubtitleBar: React.FC<SubtitleBarProps> = ({
     themeId === 'kid_doodle' ||
     themeId === 'stick_figure' ||
     themeId === 'manga_bw' ||
-    themeId === 'history_map';
+    themeId === 'history_map' ||
+    themeId === 'claymation_3d';
   const isOutlineOnly =
     textStyle.subtitleBgMode === 'outline' ||
     textStyle.subtitleBgMode === 'none' ||
@@ -169,7 +170,29 @@ export const SubtitleBar: React.FC<SubtitleBarProps> = ({
                           boxShadow: `6px 6px 0px ${THEME_PALETTES.blocky_3d.yellow}`,
                           borderRadius: 8,
                         }
-                      : {
+                      : themeId === 'claymation_3d'
+                        ? {
+                            background: '#FFFFFF',
+                            border: `4px solid ${THEME_PALETTES.claymation_3d.ink}`,
+                            boxShadow: `0 8px 0 ${THEME_PALETTES.claymation_3d.coral}`,
+                            borderRadius: 24,
+                          }
+                        : themeId === 'pixel_retro'
+                          ? {
+                              background: 'rgba(15, 23, 42, 0.96)',
+                              border: `4px solid ${THEME_PALETTES.pixel_retro.gold}`,
+                              boxShadow: `0 0 0 4px ${THEME_PALETTES.pixel_retro.ink}`,
+                              borderRadius: 0,
+                            }
+                          : themeId === 'vhs_analog'
+                            ? {
+                                background: 'rgba(5, 7, 9, 0.92)',
+                                border: `2px solid ${THEME_PALETTES.vhs_analog.green}`,
+                                borderLeft: `6px solid ${THEME_PALETTES.vhs_analog.red}`,
+                                borderRadius: 4,
+                                boxShadow: '0 12px 32px rgba(0, 0, 0, 0.85)',
+                              }
+                            : {
                       background: 'rgba(10, 13, 20, 0.92)',
                       border: `1px solid rgba(212, 158, 53, 0.45)`,
                       borderLeft: `5px solid ${BRAND_PALETTE.redString}`,
@@ -230,7 +253,13 @@ export const SubtitleBar: React.FC<SubtitleBarProps> = ({
                   ? THEME_PALETTES.history_map.crimson
                   : themeId === 'blocky_3d'
                     ? THEME_PALETTES.blocky_3d.yellow
-                    : BRAND_PALETTE.amberGlow);
+                    : themeId === 'claymation_3d'
+                      ? THEME_PALETTES.claymation_3d.coral
+                      : themeId === 'pixel_retro'
+                        ? THEME_PALETTES.pixel_retro.gold
+                        : themeId === 'vhs_analog'
+                          ? THEME_PALETTES.vhs_analog.green
+                          : BRAND_PALETTE.amberGlow);
 
   const baseFontPx =
     textStyle.subtitleBgMode === 'theme' && themeId === 'comic_meme'

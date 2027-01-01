@@ -8,7 +8,10 @@ export type ThemeId =
   | 'motion_explainer'
   | 'comic_meme'
   | 'history_map'
-  | 'blocky_3d';
+  | 'blocky_3d'
+  | 'claymation_3d'
+  | 'pixel_retro'
+  | 'vhs_analog';
 
 export type DiagramType = 'comparison' | 'flow' | 'spotlight';
 
@@ -221,5 +224,39 @@ export const THEME_PALETTES = {
     ink: '#0F172A',
     mainText: '#FFFFFF',
     mutedText: '#334155',
+  },
+  claymation_3d: {
+    background: '#FDE68A',
+    wall: '#FEF3C7',
+    table: '#D97706',
+    coral: '#F97316',
+    teal: '#14B8A6',
+    purple: '#8B5CF6',
+    ink: '#292524',
+    mainText: '#1C1917',
+    mutedText: '#78716C',
+  },
+  pixel_retro: {
+    background: '#1E1B4B',
+    skyMid: '#312E81',
+    ground: '#15803D',
+    dirt: '#713F12',
+    surface: '#0F172A',
+    gold: '#FACC15',
+    cyan: '#22D3EE',
+    pink: '#F43F5E',
+    ink: '#020617',
+    mainText: '#F8FAFC',
+    mutedText: '#94A3B8',
+  },
+  vhs_analog: {
+    background: '#050709',
+    surface: '#0B1118',
+    green: '#4ADE80',
+    cyan: '#38BDF8',
+    red: '#EF4444',
+    amber: '#F59E0B',
+    mainText: '#E2E8F0',
+    mutedText: '#94A3B8',
   },
 };

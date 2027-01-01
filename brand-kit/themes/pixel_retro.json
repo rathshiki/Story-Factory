@@ -1,0 +1,40 @@
+{
+  "theme_id": "pixel_retro",
+  "name": "8-Bit Pixel Art (เกม Retro)",
+  "description": "Classic 8-bit / 16-bit retro pixel RPG and arcade game aesthetic with crisp nearest-neighbor pixel sprites, HUD dialogue boxes, and animated pixel props.",
+  "style": "pixel_art_8bit_retro",
+  "visual_concept": "Retro 8-Bit Arcade Sprites & Pixel RPG Stage",
+  "palette": {
+    "background": "#1E1B4B",
+    "sky_mid": "#312E81",
+    "ground": "#15803D",
+    "dirt": "#713F12",
+    "surface": "#0F172A",
+    "accent_gold": "#FACC15",
+    "accent_cyan": "#22D3EE",
+    "accent_pink": "#F43F5E",
+    "ink": "#020617",
+    "main_text": "#F8FAFC",
+    "muted_text": "#94A3B8"
+  },
+  "fonts": {
+    "th": "Chakra Petch",
+    "en": "Courier Prime",
+    "caption": "Courier Prime"
+  },
+  "motion": {
+    "fps": 30,
+    "animation_style": "stepped_pixel_sprite",
+    "camera_movements": ["zoom_slow_in", "pan_right_tilt", "zoom_out_reveal"]
+  },
+  "tts": {
+    "th": {"voice": "th-TH-NiwatNeural", "rate": "+6%", "pitch": "+2Hz"},
+    "en": {"voice": "en-US-BrianNeural", "rate": "+6%", "pitch": "+1Hz"}
+  },
+  "default_bgm": "investigation_loop",
+  "supports_ai_video": true,
+  "prompt_prefix": "Crisp 8-bit 16-bit retro pixel art video game scene, chunky visible square pixels, vibrant SNES/NES limited color palette, retro pixel sprite character and tiled background, no anti-aliasing blur, no embedded text,",
+  "detailed_style_prompt": "Authentic 8-bit / 16-bit retro RPG & arcade pixel art illustration. Sharp visible square pixels with clean nearest-neighbor grid edges, deep indigo night/dungeon sky (#1E1B4B), neon cyan (#22D3EE), gold coins (#FACC15), pixel heart crimson (#F43F5E), and retro tiled pixel floor. Cute expressive pixel-art character sprite in an iconic side-view game scene. Zero smooth vectors, zero 3D blur, no embedded text or dialogue boxes.",
+  "continuity_rule": "Keep the EXACT same pixel resolution scale, retro 16-color palette, sprite proportions, and sharp square pixel aesthetic as the most recently generated scene/image above (คุมสัดส่วนพิกเซล 8-bit โทนสีเกม Retro และตัวละครสไปรต์ให้เหมือนอันที่เจนล่าสุดทุกฉาก).",
+  "negative_prompt": "smooth gradients, blur, 3D render, photorealistic, high-res painting, vector art, text, dialogue box, watermark"
+}

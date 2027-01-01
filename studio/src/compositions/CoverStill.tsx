@@ -45,6 +45,9 @@ export const CoverStill: React.FC<EpisodeProps> = (props) => {
       comic_meme: {accent: THEME_PALETTES.comic_meme.yellow, badgeText: '#111111', surface: '#18181B'},
       history_map: {accent: THEME_PALETTES.history_map.crimson, badgeText: '#FFF8EB', surface: '#1E1912'},
       blocky_3d: {accent: THEME_PALETTES.blocky_3d.yellow, badgeText: '#0F172A', surface: '#0F172A'},
+      claymation_3d: {accent: THEME_PALETTES.claymation_3d.coral, badgeText: '#FFFFFF', surface: '#292524'},
+      pixel_retro: {accent: THEME_PALETTES.pixel_retro.gold, badgeText: '#020617', surface: '#0F172A'},
+      vhs_analog: {accent: THEME_PALETTES.vhs_analog.red, badgeText: '#FFFFFF', surface: '#050709'},
     };
     const styleCfg = themeAccentMap[themeId] || themeAccentMap.motion_explainer;
     return (
@@ -583,6 +586,127 @@ export const CoverStill: React.FC<EpisodeProps> = (props) => {
             {cover.title}
           </div>
           <div style={{fontFamily: headlineFont, fontSize: Math.round((isVertical ? 36 : 32) * headlineScale), fontWeight: 700, color: P.ink, backgroundColor: P.yellow, padding: '8px 18px', border: `3.5px solid ${P.ink}`}}>
+            {cover.subtitle}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- Theme 10: Claymation 3D Cover ---
+  if (themeId === 'claymation_3d') {
+    const P = THEME_PALETTES.claymation_3d;
+    return (
+      <div
+        style={{
+          width,
+          height,
+          position: 'relative',
+          overflow: 'hidden',
+          background: `radial-gradient(circle at 50% 35%, ${P.wall} 0%, ${P.background} 72%, ${P.table} 100%)`,
+        }}
+      >
+        <div
+          style={{
+            position: 'absolute',
+            left: isVertical ? 64 : 92,
+            right: isVertical ? 64 : 180,
+            top: '50%',
+            transform: 'translateY(-50%)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            gap: 22,
+          }}
+        >
+          <div style={{backgroundColor: customHeadlineBg || P.coral, color: '#FFF', fontFamily: FONTS.label, fontWeight: 800, fontSize: isVertical ? 28 : 24, padding: '10px 24px', border: `4px solid ${P.ink}`, borderRadius: 24, boxShadow: `0 6px 0 ${P.ink}`}}>
+            {cover.topic_badge}
+          </div>
+          <div style={{fontFamily: headlineFont, fontSize: Math.round((isVertical ? 76 : 74) * headlineScale), fontWeight: 800, lineHeight: 1.15, color: customHeadlineColor || P.ink, backgroundColor: '#FFFFFF', padding: '18px 28px', border: `5px solid ${P.ink}`, borderRadius: 32, boxShadow: `0 12px 0 ${P.teal}`}}>
+            {cover.title}
+          </div>
+          <div style={{fontFamily: headlineFont, fontSize: Math.round((isVertical ? 34 : 30) * headlineScale), fontWeight: 700, color: '#FFF', backgroundColor: P.teal, padding: '8px 18px', borderRadius: 18, border: `3.5px solid ${P.ink}`}}>
+            {cover.subtitle}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- Theme 11: 8-Bit Pixel Retro Cover ---
+  if (themeId === 'pixel_retro') {
+    const P = THEME_PALETTES.pixel_retro;
+    return (
+      <div
+        style={{
+          width,
+          height,
+          position: 'relative',
+          overflow: 'hidden',
+          background: `linear-gradient(180deg, ${P.ink} 0%, ${P.background} 55%, ${P.dirt} 100%)`,
+        }}
+      >
+        <div
+          style={{
+            position: 'absolute',
+            left: isVertical ? 64 : 92,
+            right: isVertical ? 64 : 180,
+            top: '50%',
+            transform: 'translateY(-50%)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            gap: 22,
+          }}
+        >
+          <div style={{backgroundColor: customHeadlineBg || P.pink, color: '#FFF', fontFamily: FONTS.label, fontWeight: 900, fontSize: isVertical ? 28 : 24, padding: '10px 22px', border: `4px solid ${P.gold}`, boxShadow: `6px 6px 0 ${P.ink}`}}>
+            {cover.topic_badge}
+          </div>
+          <div style={{fontFamily: headlineFont, fontSize: Math.round((isVertical ? 76 : 74) * headlineScale), fontWeight: 800, lineHeight: 1.15, color: customHeadlineColor || P.gold, backgroundColor: P.surface, padding: '18px 28px', border: `6px solid ${P.gold}`, boxShadow: `12px 12px 0 ${P.cyan}`}}>
+            {cover.title}
+          </div>
+          <div style={{fontFamily: headlineFont, fontSize: Math.round((isVertical ? 34 : 30) * headlineScale), fontWeight: 700, color: '#FFF', backgroundColor: P.surface, padding: '8px 18px', border: `4px solid ${P.cyan}`}}>
+            {cover.subtitle}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- Theme 12: VHS 90s / Analog Horror Cover ---
+  if (themeId === 'vhs_analog') {
+    const P = THEME_PALETTES.vhs_analog;
+    return (
+      <div
+        style={{
+          width,
+          height,
+          position: 'relative',
+          overflow: 'hidden',
+          backgroundColor: P.background,
+          backgroundImage: 'repeating-linear-gradient(0deg, rgba(255,255,255,0.04) 0px, rgba(255,255,255,0.04) 1px, transparent 1px, transparent 4px)',
+        }}
+      >
+        <div
+          style={{
+            position: 'absolute',
+            left: isVertical ? 64 : 92,
+            right: isVertical ? 64 : 180,
+            top: '50%',
+            transform: 'translateY(-50%)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            gap: 22,
+          }}
+        >
+          <div style={{backgroundColor: customHeadlineBg || P.red, color: '#FFF', fontFamily: FONTS.caption, fontWeight: 800, fontSize: isVertical ? 28 : 24, padding: '10px 22px', border: `2px solid ${P.green}`}}>
+            ▶ REC // {cover.topic_badge}
+          </div>
+          <div style={{fontFamily: headlineFont, fontSize: Math.round((isVertical ? 76 : 74) * headlineScale), fontWeight: 800, lineHeight: 1.15, color: customHeadlineColor || P.mainText, backgroundColor: 'rgba(11,17,24,0.9)', padding: '18px 28px', borderLeft: `8px solid ${P.red}`, boxShadow: '4px 0 0 rgba(239,68,68,0.5), -4px 0 0 rgba(56,189,248,0.5)'}}>
+            {cover.title}
+          </div>
+          <div style={{fontFamily: headlineFont, fontSize: Math.round((isVertical ? 34 : 30) * headlineScale), fontWeight: 600, color: P.green, textShadow: '0 2px 10px rgba(0,0,0,0.9)'}}>
             {cover.subtitle}
           </div>
         </div>

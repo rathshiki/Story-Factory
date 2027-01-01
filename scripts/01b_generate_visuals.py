@@ -1174,6 +1174,9 @@ def process_episode(
                 "comic_meme",
                 "history_map",
                 "blocky_3d",
+                "claymation_3d",
+                "pixel_retro",
+                "vhs_analog",
             )
 
         update: dict[str, Any] = {}

@@ -1,0 +1,38 @@
+{
+  "theme_id": "claymation_3d",
+  "name": "Claymation (ดินน้ำมัน 3D ปั้นมือ)",
+  "description": "Tactile handcrafted 3D stop-motion plasticine clay style (12fps jitter), soft sculpted clay characters with subtle fingerprint textures and warm studio lighting.",
+  "style": "claymation_stop_motion_3d",
+  "visual_concept": "Handcrafted Plasticine Clay & 12fps Stop-Motion",
+  "palette": {
+    "background": "#FDE68A",
+    "studio_wall": "#FEF3C7",
+    "table": "#D97706",
+    "clay_coral": "#F97316",
+    "clay_teal": "#14B8A6",
+    "clay_purple": "#8B5CF6",
+    "ink": "#292524",
+    "main_text": "#1C1917",
+    "muted_text": "#78716C"
+  },
+  "fonts": {
+    "th": "Mali",
+    "en": "Plus Jakarta Sans",
+    "caption": "Courier Prime"
+  },
+  "motion": {
+    "fps": 30,
+    "animation_style": "stop_motion_12fps",
+    "camera_movements": ["zoom_slow_in", "pan_right_tilt", "zoom_out_reveal"]
+  },
+  "tts": {
+    "th": {"voice": "th-TH-PremwadeeNeural", "rate": "+4%", "pitch": "+2Hz"},
+    "en": {"voice": "en-US-JennyNeural", "rate": "+4%", "pitch": "+2Hz"}
+  },
+  "default_bgm": "investigation_loop",
+  "supports_ai_video": true,
+  "prompt_prefix": "Handcrafted 3D claymation stop-motion scene, matte plasticine clay figurines with subtle sculpted thumbprint textures, rounded soft edges, miniature diorama set, warm tabletop studio lighting, shallow depth of field, no embedded text,",
+  "detailed_style_prompt": "Charming handcrafted 3D claymation stop-motion diorama (Aardman / Laika tactile plasticine aesthetic). Rounded sculpted clay character with matte modeling clay texture and subtle fingerprint marks, chunky clay hands and expressive sculpted eyes, set inside a miniature handmade clay room/stage lit by warm tungsten studio lamps (#FDE68A warm cream, #F97316 clay orange, #14B8A6 clay teal). Zero CGI gloss, zero sharp digital edges, no embedded text or watermarks.",
+  "continuity_rule": "Keep the EXACT same sculpted clay figurine design, matte plasticine texture, fingerprint clay imperfection, and warm miniature studio lighting as the most recently generated scene/image above (คุมดีไซน์ตุ๊กตาดินน้ำมัน เนื้อดินปั้นด้านมีรอยนิ้วมือ และแสงสตูดิโอจำลองให้เหมือนอันที่เจนล่าสุดทุกฉาก).",
+  "negative_prompt": "glossy CGI, smooth plastic, 2D flat cartoon, anime, photorealistic human skin, blood, gore, text, watermark, subtitles"
+}
