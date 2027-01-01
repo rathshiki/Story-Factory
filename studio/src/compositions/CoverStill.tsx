@@ -44,6 +44,7 @@ export const CoverStill: React.FC<EpisodeProps> = (props) => {
       motion_explainer: {accent: THEME_PALETTES.motion_explainer.yellow, badgeText: '#0F172A', surface: '#0B1120'},
       comic_meme: {accent: THEME_PALETTES.comic_meme.yellow, badgeText: '#111111', surface: '#18181B'},
       history_map: {accent: THEME_PALETTES.history_map.crimson, badgeText: '#FFF8EB', surface: '#1E1912'},
+      blocky_3d: {accent: THEME_PALETTES.blocky_3d.yellow, badgeText: '#0F172A', surface: '#0F172A'},
     };
     const styleCfg = themeAccentMap[themeId] || themeAccentMap.motion_explainer;
     return (
@@ -542,6 +543,46 @@ export const CoverStill: React.FC<EpisodeProps> = (props) => {
             {cover.title}
           </div>
           <div style={{fontFamily: props.lang === 'th' ? FONTS.th : FONTS.en, fontSize: isVertical ? 34 : 30, fontWeight: 700, color: P.ink, backgroundColor: 'rgba(244,239,226,0.9)', padding: '6px 14px', borderRadius: 8}}>
+            {cover.subtitle}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- Theme 9: Blocky 3D (Roblox / Minecraft Vibes) Cover ---
+  if (themeId === 'blocky_3d') {
+    const P = THEME_PALETTES.blocky_3d;
+    return (
+      <div
+        style={{
+          width,
+          height,
+          position: 'relative',
+          overflow: 'hidden',
+          background: `linear-gradient(180deg, ${P.background} 0%, ${P.skyBottom} 68%, ${P.ground} 68%, #16A34A 100%)`,
+        }}
+      >
+        <div
+          style={{
+            position: 'absolute',
+            left: isVertical ? 64 : 92,
+            right: isVertical ? 64 : 180,
+            top: isVertical ? '48%' : '50%',
+            transform: 'translateY(-50%)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            gap: 22,
+          }}
+        >
+          <div style={{backgroundColor: customHeadlineBg || P.yellow, color: P.ink, fontFamily: FONTS.label, fontWeight: 900, fontSize: isVertical ? 28 : 24, padding: '10px 22px', border: `4px solid ${P.ink}`, boxShadow: `6px 6px 0px ${P.ink}`}}>
+            {cover.topic_badge}
+          </div>
+          <div style={{fontFamily: headlineFont, fontSize: Math.round((isVertical ? 78 : 76) * headlineScale), fontWeight: 800, lineHeight: 1.15, color: customHeadlineColor || '#FFFFFF', backgroundColor: P.surface, padding: '18px 28px', border: `5px solid ${P.ink}`, boxShadow: `12px 12px 0px ${P.yellow}`}}>
+            {cover.title}
+          </div>
+          <div style={{fontFamily: headlineFont, fontSize: Math.round((isVertical ? 36 : 32) * headlineScale), fontWeight: 700, color: P.ink, backgroundColor: P.yellow, padding: '8px 18px', border: `3.5px solid ${P.ink}`}}>
             {cover.subtitle}
           </div>
         </div>

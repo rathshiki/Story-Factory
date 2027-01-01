@@ -1,5 +1,6 @@
 import React from 'react';
 import {Audio, Sequence, staticFile, useVideoConfig} from 'remotion';
+import {Blocky3DScene} from '../components/Blocky3DScene';
 import {ComicMemeScene} from '../components/ComicMemeScene';
 import {EvidenceBoardScene} from '../components/EvidenceBoardScene';
 import {HistoryMapScene} from '../components/HistoryMapScene';
@@ -37,7 +38,9 @@ export const StoryVideo: React.FC<EpisodeProps> = (props) => {
                 ? THEME_PALETTES.comic_meme.background
                 : episodeTheme === 'history_map'
                   ? THEME_PALETTES.history_map.background
-                  : THEME_PALETTES.mystery_25d.background;
+                  : episodeTheme === 'blocky_3d'
+                    ? THEME_PALETTES.blocky_3d.background
+                    : THEME_PALETTES.mystery_25d.background;
 
   let fallbackCursorFrames = 0;
 
@@ -135,6 +138,15 @@ export const StoryVideo: React.FC<EpisodeProps> = (props) => {
               />
             ) : sceneTheme === 'history_map' ? (
               <HistoryMapScene
+                scene={scene}
+                sceneIndex={idx}
+                totalScenes={scenes.length}
+                lang={props.lang}
+                isVertical={isVertical}
+                durationInFrames={durationFrames}
+              />
+            ) : sceneTheme === 'blocky_3d' ? (
+              <Blocky3DScene
                 scene={scene}
                 sceneIndex={idx}
                 totalScenes={scenes.length}

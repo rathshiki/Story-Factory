@@ -7,7 +7,8 @@ export type ThemeId =
   | 'manga_bw'
   | 'motion_explainer'
   | 'comic_meme'
-  | 'history_map';
+  | 'history_map'
+  | 'blocky_3d';
 
 export type DiagramType = 'comparison' | 'flow' | 'spotlight';
 
@@ -208,5 +209,17 @@ export const THEME_PALETTES = {
     amber: '#D97706',
     green: '#16A34A',
     mutedText: '#6B5E4E',
+  },
+  blocky_3d: {
+    background: '#38BDF8',
+    skyBottom: '#BAE6FD',
+    ground: '#4ADE80',
+    dirt: '#854D0E',
+    surface: '#1E293B',
+    yellow: '#FACC15',
+    red: '#EF4444',
+    ink: '#0F172A',
+    mainText: '#FFFFFF',
+    mutedText: '#334155',
   },
 };

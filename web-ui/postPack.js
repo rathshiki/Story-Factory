@@ -39,6 +39,10 @@ const THEME_TAGS = {
     th: ['#ประวัติศาสตร์', '#เล่าเรื่องประวัติศาสตร์', '#สงครามโลก', '#สารคดี'],
     en: ['#history', '#historical', '#worldhistory', '#mapanimation'],
   },
+  blocky_3d: {
+    th: ['#Roblox', '#Minecraft', '#3Dการ์ตูน', '#เล่าเรื่อง'],
+    en: ['#Roblox', '#Minecraft', '#blocky3d', '#lowpoly'],
+  },
 };
 
 const PLATFORM_TAGS = {

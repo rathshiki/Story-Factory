@@ -154,15 +154,22 @@ export const SubtitleBar: React.FC<SubtitleBarProps> = ({
                     border: 'none',
                     boxShadow: 'none',
                   }
-                : themeId === 'history_map'
-                  ? {
-                      background: THEME_PALETTES.history_map.card,
-                      border: `3.5px solid ${THEME_PALETTES.history_map.ink}`,
-                      borderLeft: `8px solid ${THEME_PALETTES.history_map.crimson}`,
-                      borderRadius: 12,
-                      boxShadow: '0 12px 30px rgba(47, 38, 29, 0.28)',
-                    }
-                  : {
+                  : themeId === 'history_map'
+                    ? {
+                        background: THEME_PALETTES.history_map.card,
+                        border: `3.5px solid ${THEME_PALETTES.history_map.ink}`,
+                        borderLeft: `8px solid ${THEME_PALETTES.history_map.crimson}`,
+                        borderRadius: 12,
+                        boxShadow: '0 12px 30px rgba(47, 38, 29, 0.28)',
+                      }
+                    : themeId === 'blocky_3d'
+                      ? {
+                          background: 'rgba(15, 23, 42, 0.94)',
+                          border: `4px solid ${THEME_PALETTES.blocky_3d.ink}`,
+                          boxShadow: `6px 6px 0px ${THEME_PALETTES.blocky_3d.yellow}`,
+                          borderRadius: 8,
+                        }
+                      : {
                       background: 'rgba(10, 13, 20, 0.92)',
                       border: `1px solid rgba(212, 158, 53, 0.45)`,
                       borderLeft: `5px solid ${BRAND_PALETTE.redString}`,
@@ -221,7 +228,9 @@ export const SubtitleBar: React.FC<SubtitleBarProps> = ({
                 ? THEME_PALETTES.manga_bw.accentCrimson
                 : themeId === 'history_map'
                   ? THEME_PALETTES.history_map.crimson
-                  : BRAND_PALETTE.amberGlow);
+                  : themeId === 'blocky_3d'
+                    ? THEME_PALETTES.blocky_3d.yellow
+                    : BRAND_PALETTE.amberGlow);
 
   const baseFontPx =
     textStyle.subtitleBgMode === 'theme' && themeId === 'comic_meme'

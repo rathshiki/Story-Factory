@@ -1,0 +1,39 @@
+{
+  "theme_id": "blocky_3d",
+  "name": "Blocky 3D (Roblox / Minecraft Vibes)",
+  "description": "Simple goofy low-poly 3D voxel style (Roblox & Minecraft feel) with blocky 3D cubes, bobbing cubic character, bright daylight colors, and 0 THB instant animation.",
+  "style": "blocky_lowpoly_3d",
+  "visual_concept": "Chunky Voxel Cubes & Goofy Low-Poly 3D Character",
+  "palette": {
+    "background": "#38BDF8",
+    "sky_bottom": "#BAE6FD",
+    "ground": "#4ADE80",
+    "dirt": "#854D0E",
+    "surface": "#1E293B",
+    "accent_yellow": "#FACC15",
+    "accent_red": "#EF4444",
+    "ink": "#0F172A",
+    "main_text": "#FFFFFF",
+    "muted_text": "#334155"
+  },
+  "fonts": {
+    "th": "Kanit",
+    "en": "Plus Jakarta Sans",
+    "caption": "Courier Prime"
+  },
+  "motion": {
+    "fps": 30,
+    "animation_style": "bouncy_blocky_3d",
+    "camera_movements": ["zoom_slow_in", "pan_right_tilt", "zoom_out_reveal"]
+  },
+  "tts": {
+    "th": {"voice": "th-TH-NiwatNeural", "rate": "+6%", "pitch": "+3Hz"},
+    "en": {"voice": "en-US-BrianNeural", "rate": "+6%", "pitch": "+2Hz"}
+  },
+  "default_bgm": "investigation_loop",
+  "supports_ai_video": true,
+  "prompt_prefix": "Simple goofy low-poly 3D blocky voxel illustration in Roblox and Minecraft style, chunky cubic character with square head and rectangular limbs, flat bright plastic/voxel blocks, crisp sunlight shadows, no embedded text, no watermarks,",
+  "detailed_style_prompt": "Charming goofy low-poly 3D blocky animation style inspired by Roblox R6 avatars and Minecraft voxels. Chunky cubic character (square blocky head with simple classic cartoon face decal, box torso, blocky arms and legs) standing in a clean blocky 3D diorama of cubic grass, dirt, wood, and floating voxel blocks under stylized daylight (#38BDF8 bright sky, #4ADE80 grass cubes, #FACC15 gold accents). Hard beveled edges, toy-like plastic/voxel shading, zero realistic anatomy, zero embedded text or subtitles.",
+  "continuity_rule": "Keep the EXACT same blocky 3D character proportions, square plastic head, face decal style, low-poly voxel geometry, and bright toy-box lighting as the most recently generated scene/image above (คุมสัดส่วนตัวละคร 3 มิติทรงบล็อกเหลี่ยม หน้าตาสไตล์ Roblox/Minecraft และโทนสีแสงสว่างให้เหมือนอันที่เจนล่าสุดทุกฉาก).",
+  "negative_prompt": "photorealistic, realistic human skin, smooth high-poly 3D, anime, 2D flat drawing, sketch, blood, gore, text, watermark, subtitles"
+}

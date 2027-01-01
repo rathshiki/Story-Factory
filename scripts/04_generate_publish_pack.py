@@ -99,6 +99,10 @@ THEME_HASHTAGS: dict[str, dict[str, str]] = {
         "th": "#ประวัติศาสตร์ #เล่าเรื่องประวัติศาสตร์ #สารคดี #Shorts #TikTok",
         "en": "#history #historical #worldhistory #mapanimation #Shorts #TikTok",
     },
+    "blocky_3d": {
+        "th": "#Roblox #Minecraft #3Dการ์ตูน #เล่าเรื่อง #Shorts #TikTok",
+        "en": "#Roblox #Minecraft #blocky3d #animation #Shorts #TikTok",
+    },
 }
 
 

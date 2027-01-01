@@ -1173,6 +1173,7 @@ def process_episode(
                 "motion_explainer",
                 "comic_meme",
                 "history_map",
+                "blocky_3d",
             )
 
         update: dict[str, Any] = {}

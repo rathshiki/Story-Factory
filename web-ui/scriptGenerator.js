@@ -543,7 +543,7 @@ export async function researchTopicsWithGemini({
   );
   const themeChoices = validThemes.size > 0
     ? [...validThemes].join(' | ')
-    : 'mystery_25d | history_map | motion_explainer | stick_figure | comic_meme | manga_bw | kid_doodle | realistic_ai_video';
+    : 'mystery_25d | history_map | motion_explainer | stick_figure | stick_horror | comic_meme | blocky_3d | manga_bw | kid_doodle | realistic_ai_video';
 
   const cleanCount = Math.max(2, Math.min(6, Number(count) || 4));
   const categoryMap = {
