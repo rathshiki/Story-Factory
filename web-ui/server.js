@@ -788,6 +788,7 @@ app.post('/api/episodes/:id/run', async (req, res) => {
     ratios = ['16x9', '9x16'],
     visualMode = 'hybrid',
     budgetTier = 'free_motion',
+    embedSubtitles = true,
   } = req.body;
   const jobId = `job_${Date.now()}`;
   const job = {id: jobId, episodeId: epId, status: 'running', logs: [], error: null};
@@ -823,7 +824,11 @@ app.post('/api/episodes/:id/run', async (req, res) => {
 
       for (const lang of languages) {
         const epJson = path.join(epDir, `episode_${lang}.json`);
-        await runStep(pyCmd, ['scripts/02_generate_audio.py', '--episode', epJson, '--lang', lang], ROOT_DIR, appendLog);
+        const audioArgs = ['scripts/02_generate_audio.py', '--episode', epJson, '--lang', lang];
+        if (embedSubtitles === false) {
+          audioArgs.push('--no-subtitles');
+        }
+        await runStep(pyCmd, audioArgs, ROOT_DIR, appendLog);
         await runStep(pyCmd, ['scripts/03_mix_audio.py', '--dir', epDir, '--lang', lang], ROOT_DIR, appendLog);
       }
 

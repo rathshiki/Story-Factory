@@ -300,7 +300,12 @@ def build_scene_subtitles(
     return subtitles
 
 
-async def run_pipeline(episode_path: Path, lang: str, brand_kit_path: Path) -> None:
+async def run_pipeline(
+    episode_path: Path,
+    lang: str,
+    brand_kit_path: Path,
+    show_subtitles: bool = True,
+) -> None:
     root_dir = brand_kit_path.parent.parent
     env_map = load_env_file(root_dir / ".env")
     tts_provider = (get_config_value("TTS_PROVIDER", env_map) or "edge").lower()
@@ -443,7 +448,7 @@ async def run_pipeline(episode_path: Path, lang: str, brand_kit_path: Path) -> N
         "bgm": episode.get("bgm") or theme_cfg.get("default_bgm", "investigation_loop"),
         "fps": fps,
         "total_duration_ms": total_duration_ms,
-        "show_subtitles": True,
+        "show_subtitles": bool(show_subtitles),
         "audio_file": f"voice_{lang}.mp3",
         "master_audio_file": f"master_audio_{lang}.wav",
         "audioSrc": f"renders/{episode_id}/master_audio_{lang}.wav",
@@ -468,8 +473,20 @@ def main() -> None:
         default=str(Path(__file__).resolve().parent.parent / "brand-kit" / "brand_kit.json"),
         help="Path to brand_kit.json",
     )
+    parser.add_argument(
+        "--no-subtitles",
+        action="store_true",
+        help="Disable burned-in subtitles in rendered video (still generates subtitles_<lang>.srt)",
+    )
     args = parser.parse_args()
-    asyncio.run(run_pipeline(Path(args.episode).resolve(), args.lang, Path(args.brand_kit).resolve()))
+    asyncio.run(
+        run_pipeline(
+            Path(args.episode).resolve(),
+            args.lang,
+            Path(args.brand_kit).resolve(),
+            show_subtitles=not args.no_subtitles,
+        )
+    )
 
 
 if __name__ == "__main__":

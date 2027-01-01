@@ -144,6 +144,7 @@ export const App: React.FC = () => {
   const [epFiles, setEpFiles] = useState<string[]>([]);
   const [selectedLangs, setSelectedLangs] = useState<'both' | 'th' | 'en'>('both');
   const [selectedRatios, setSelectedRatios] = useState<'both' | '16x9' | '9x16'>('both');
+  const [embedSubtitles, setEmbedSubtitles] = useState<boolean>(true);
   const [jobId, setJobId] = useState<string | null>(null);
   const [jobStatus, setJobStatus] = useState<string>('');
   const [jobLogs, setJobLogs] = useState<string[]>([]);
@@ -1046,6 +1047,7 @@ export const App: React.FC = () => {
         ratios,
         visualMode: selectedBudgetTier === 'free_motion' || selectedBudgetTier === 'google_flow' ? 'hybrid' : 'auto',
         budgetTier: selectedBudgetTier,
+        embedSubtitles,
       }),
     });
     const data = await res.json();
@@ -2332,6 +2334,18 @@ export const App: React.FC = () => {
               <option value="both">Both (16:9 + 9:16)</option>
               <option value="16x9">Landscape 16:9</option>
               <option value="9x16">Vertical 9:16</option>
+            </select>
+
+            <label style={{display: 'block', fontSize: 12, color: '#9BA3B4', marginBottom: 6}}>
+              Subtitles (ฝังซับไตเติลในวิดีโอ)
+            </label>
+            <select
+              value={embedSubtitles ? 'burn' : 'srt_only'}
+              onChange={(e) => setEmbedSubtitles(e.target.value === 'burn')}
+              style={{width: '100%', padding: 8, background: '#0A0D14', color: embedSubtitles ? '#4ADE80' : '#FACC15', border: '1px solid #2A354A', borderRadius: 6, marginBottom: 14, fontWeight: 600, fontSize: 12}}
+            >
+              <option value="burn">ฝังซับ Word-Pop ลงในวิดีโอ + ไฟล์ .srt (แนะนำ)</option>
+              <option value="srt_only">ไม่ฝังซับในวิดีโอ (คลิปคลีน + ได้ไฟล์ .srt แยก)</option>
             </select>
 
             <button
