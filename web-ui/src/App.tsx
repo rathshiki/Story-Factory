@@ -4,6 +4,7 @@ import {
   formatThemedVisualPrompt,
   hasFormattedThemePrompt,
 } from '../promptFormatter.js';
+import {buildGoogleFlowPack} from '../googleFlowPack.js';
 import {mergeAndRemoveScene} from '../sceneUtils.js';
 
 interface CredibilitySource {
@@ -198,6 +199,7 @@ export const App: React.FC = () => {
   const [isCopyingFlow, setIsCopyingFlow] = useState<boolean>(false);
   const [copiedFlowDone, setCopiedFlowDone] = useState<boolean>(false);
   const [isBatchUploadingFlow, setIsBatchUploadingFlow] = useState<boolean>(false);
+  const [flowQueuePreview, setFlowQueuePreview] = useState<string>('');
   const [pendingDeleteScene, setPendingDeleteScene] = useState<{
     index: number;
     sceneId: number;
@@ -367,6 +369,7 @@ export const App: React.FC = () => {
     setScriptEn(hydrateLegacyPrompts(data.en, detectedTheme));
     setEpFiles(data.files || []);
     setVoiceMeta(data.voiceMeta || {});
+    setFlowQueuePreview('');
     setSelectedThemeId(detectedTheme);
   };
 
@@ -818,27 +821,105 @@ export const App: React.FC = () => {
     }
   };
 
+  const resolveGoogleFlowPack = async () => {
+    if (!activeEpId) return null;
+    const aspect = selectedRatios === '9x16' ? '9x16' : '16x9';
+    try {
+      const res = await fetch(`/api/episodes/${activeEpId}/google-flow-pack?aspect=${aspect}`);
+      const ctype = res.headers.get('content-type') || '';
+      if (res.ok && ctype.includes('application/json')) {
+        const data = await res.json();
+        if (data?.ok && data?.queueText) {
+          return data;
+        }
+      }
+    } catch {
+      // Fallback to client-side generation if backend hasn't been restarted yet
+    }
+    const primary = scriptTh || scriptEn;
+    if (!primary) return null;
+    return buildGoogleFlowPack({
+      epId: activeEpId,
+      primaryEp: {...primary, theme_id: selectedThemeId || primary.theme_id},
+      enEp: scriptEn,
+      themesList: themes,
+      aspect,
+    });
+  };
+
+  const copyTextSafe = async (text: string) => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      // Fall back to hidden textarea selection
+    }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } finally {
+      document.body.removeChild(ta);
+    }
+    return ok;
+  };
+
   const handleCopyGoogleFlowQueue = async () => {
     if (!activeEpId) return;
     setIsCopyingFlow(true);
     setCopiedFlowDone(false);
     try {
-      await handleSaveScripts();
-      const aspect = selectedRatios === '9x16' ? '9x16' : '16x9';
-      const res = await fetch(`/api/episodes/${activeEpId}/google-flow-pack?aspect=${aspect}`);
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        setStatusMsg(`Google Flow pack error: ${data.error || 'failed'}`);
+      await handleSaveScripts().catch(() => {});
+      const data = await resolveGoogleFlowPack();
+      if (!data || !data.queueText) {
+        setStatusMsg('ไม่พบฉากในตอนนี้ กรุณาเลือกหรือสร้างตอนก่อนครับ');
         return;
       }
-      await navigator.clipboard.writeText(data.queueText || '');
-      setCopiedFlowDone(true);
+      setFlowQueuePreview(data.queueText);
+      const copied = await copyTextSafe(data.queueText);
+      setCopiedFlowDone(copied);
       setStatusMsg(
-        `คัดลอกคิว Prompt ${data.totalScenes} ฉาก (ภาษาอังกฤษล้วน • ${data.aspect}) แล้ว — กดเปิด flow.google.com เพื่อวางเจนคลิปได้เลย!`,
+        copied
+          ? `คัดลอกคิว Prompt ${data.totalScenes} ฉาก (ภาษาอังกฤษล้วน • ${data.aspect}) แล้ว — กดเปิด flow.google.com เพื่อวางเจนคลิปได้เลย!`
+          : 'สร้างคิว Prompt สำเร็จในกล่องพรีวิวด้านซ้ายแล้ว (กด Ctrl+C คัดลอกได้เลย)',
       );
       setTimeout(() => setCopiedFlowDone(false), 3000);
+    } catch (err) {
+      setStatusMsg(`Copy Google Flow error: ${(err as Error).message}`);
     } finally {
       setIsCopyingFlow(false);
+    }
+  };
+
+  const handleDownloadGoogleFlowQueue = async () => {
+    if (!activeEpId) return;
+    try {
+      const data = await resolveGoogleFlowPack();
+      if (!data || !data.queueText) {
+        setStatusMsg('ไม่พบฉากในตอนนี้ กรุณาเลือกหรือสร้างตอนก่อนครับ');
+        return;
+      }
+      setFlowQueuePreview(data.queueText);
+      const blob = new Blob([data.queueText], {type: 'text/plain;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${activeEpId}_google_flow_queue.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setStatusMsg(`ดาวน์โหลดไฟล์คิว ${activeEpId}_google_flow_queue.txt (${data.totalScenes} ฉาก) แล้ว`);
+    } catch (err) {
+      setStatusMsg(`Download queue error: ${(err as Error).message}`);
     }
   };
 
@@ -2140,13 +2221,13 @@ export const App: React.FC = () => {
                   </div>
                   <div style={{display: 'flex', gap: 6, flexWrap: 'wrap'}}>
                     {activeEpId && (
-                      <a
-                        href={`/api/episodes/${activeEpId}/google-flow-pack?aspect=${selectedRatios === '9x16' ? '9x16' : '16x9'}&download=1`}
-                        download={`${activeEpId}_google_flow_queue.txt`}
-                        style={{background: '#131822', color: '#C8BFA7', border: '1px solid #2A354A', borderRadius: 5, padding: '6px 9px', fontSize: 11, textDecoration: 'none', fontWeight: 600}}
+                      <button
+                        type="button"
+                        onClick={handleDownloadGoogleFlowQueue}
+                        style={{background: '#131822', color: '#C8BFA7', border: '1px solid #2A354A', borderRadius: 5, padding: '6px 9px', fontSize: 11, fontWeight: 600, cursor: 'pointer'}}
                       >
                         ⬇ ไฟล์คิว .txt
-                      </a>
+                      </button>
                     )}
                     <label
                       style={{
@@ -2179,6 +2260,15 @@ export const App: React.FC = () => {
                   <div style={{fontSize: 10.5, color: '#9BA3B4', lineHeight: 1.4}}>
                     ขั้นตอน: กด Copy คิว → เปิด flow.google.com เจนคลิป → กดอัปโหลดไฟล์ .mp4 กลับมา → กด <strong>▶ 4. Run Full Pipeline</strong> ด้านล่างเพื่อตัดรวมเสียง+ซับครับ
                   </div>
+                  {flowQueuePreview && (
+                    <textarea
+                      readOnly
+                      rows={4}
+                      value={flowQueuePreview}
+                      onFocus={(e) => e.target.select()}
+                      style={{width: '100%', boxSizing: 'border-box', background: '#07090E', color: '#93C5FD', border: '1px solid #242E42', borderRadius: 5, padding: 6, fontSize: 10.5, lineHeight: 1.4}}
+                    />
+                  )}
                 </div>
               )}
             </div>
