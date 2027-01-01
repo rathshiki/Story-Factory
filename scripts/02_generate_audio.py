@@ -161,6 +161,7 @@ def synthesize_scene_gemini_tts(
     out_mp3: Path,
     api_key: str,
     tts_model: str = DEFAULT_GEMINI_TTS_MODEL,
+    used_models_out: list[str] | None = None,
 ) -> bool:
     """Generate natural storytelling voiceover via Gemini TTS (latest gemini-3.8-flash-tts)."""
     candidates = [tts_model.strip() or DEFAULT_GEMINI_TTS_MODEL]
@@ -218,6 +219,8 @@ def synthesize_scene_gemini_tts(
                     channels=1,
                 )
             seg.export(out_mp3, format="mp3", bitrate="192k")
+            if used_models_out is not None:
+                used_models_out.append(model_name)
             return True
         except urllib.error.HTTPError as exc:
             if exc.code in (404, 429, 503):
@@ -337,6 +340,7 @@ async def run_pipeline(episode_path: Path, lang: str, brand_kit_path: Path) -> N
     cursor_ms = 250
     enriched_scenes: list[dict[str, Any]] = []
     all_subtitles: list[dict[str, Any]] = []
+    used_gemini_models: list[str] = []
 
     with tempfile.TemporaryDirectory() as tmp_dir:
         tmp_path = Path(tmp_dir)
@@ -354,6 +358,7 @@ async def run_pipeline(episode_path: Path, lang: str, brand_kit_path: Path) -> N
                     scene_mp3,
                     gemini_key,
                     tts_model=gemini_tts_model,
+                    used_models_out=used_gemini_models,
                 )
             if not used_gemini:
                 boundaries = await synthesize_scene(narration, voice, rate, pitch, scene_mp3)
@@ -408,11 +413,33 @@ async def run_pipeline(episode_path: Path, lang: str, brand_kit_path: Path) -> N
     episode_id = episode.get("episode_id") or out_dir.name
     total_duration_ms = len(combined_audio)
 
+    if used_gemini_models:
+        actual_tts_provider = "gemini"
+        actual_tts_model = used_gemini_models[0]
+        actual_tts_voice = gemini_tts_voice
+        pretty_model = (
+            "Gemini 3.8 Flash TTS"
+            if actual_tts_model == "gemini-3.8-flash-tts"
+            else "Gemini 3.8 Flash-Lite TTS"
+            if actual_tts_model == "gemini-3.8-flash-lite-tts"
+            else actual_tts_model
+        )
+        tts_label = f"{pretty_model} ({actual_tts_voice})"
+    else:
+        actual_tts_provider = "edge"
+        actual_tts_model = "edge-tts"
+        actual_tts_voice = voice
+        tts_label = f"Edge-TTS ({voice})"
+
     props = {
         "episode_id": episode_id,
         "theme_id": theme_id,
         "lang": lang,
         "title": episode.get("title", episode.get("cover", {}).get("title", episode_id)),
+        "tts_provider": actual_tts_provider,
+        "tts_model": actual_tts_model,
+        "tts_voice": actual_tts_voice,
+        "tts_label": tts_label,
         "bgm": episode.get("bgm") or theme_cfg.get("default_bgm", "investigation_loop"),
         "fps": fps,
         "total_duration_ms": total_duration_ms,

@@ -18,6 +18,7 @@ import {
   saveEnvConfig,
 } from './scriptGenerator.js';
 import {applyThemePromptsToScript} from './promptFormatter.js';
+import {ALLOWED_VOICE_FILE_RE, buildVoiceExportMetadata} from './voiceExport.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -403,9 +404,11 @@ app.get('/api/episodes', async (_req, res) => {
   res.json({episodes});
 });
 
+const VOICE_LIBRARY_DIR = path.join(ROOT_DIR, 'assets', 'voice-library');
+
 app.get('/api/episodes/:id', async (req, res) => {
   const epDir = path.join(OUTPUT_DIR, req.params.id);
-  const result = {id: req.params.id, th: null, en: null, files: []};
+  const result = {id: req.params.id, th: null, en: null, files: [], voiceMeta: {}};
   try {
     result.files = await fs.readdir(epDir);
     if (result.files.includes('episode_th.json')) {
@@ -414,9 +417,65 @@ app.get('/api/episodes/:id', async (req, res) => {
     if (result.files.includes('episode_en.json')) {
       result.en = JSON.parse(await fs.readFile(path.join(epDir, 'episode_en.json'), 'utf-8'));
     }
+    const cfg = await loadEnvConfig(ROOT_DIR);
+    for (const f of result.files) {
+      if (ALLOWED_VOICE_FILE_RE.test(f)) {
+        const meta = await buildVoiceExportMetadata(epDir, f, cfg);
+        if (meta) {
+          result.voiceMeta[f] = {
+            voiceLabel: meta.voiceLabel,
+            downloadName: meta.downloadName,
+            isMaster: meta.isMaster,
+          };
+        }
+      }
+    }
     res.json(result);
   } catch (err) {
     res.status(404).json({error: err.message});
+  }
+});
+
+app.get('/api/episodes/:id/voice-download/:filename', async (req, res) => {
+  try {
+    const epDir = path.join(OUTPUT_DIR, req.params.id);
+    const cfg = await loadEnvConfig(ROOT_DIR);
+    const meta = await buildVoiceExportMetadata(epDir, req.params.filename, cfg);
+    if (!meta) {
+      return res.status(404).json({error: 'Voiceover file not found.'});
+    }
+    const encodedName = encodeURIComponent(meta.downloadName);
+    const asciiFallback = `voiceover_${meta.lang}.${path.extname(meta.filename).replace('.', '')}`;
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodedName}`,
+    );
+    res.sendFile(meta.filePath);
+  } catch (err) {
+    res.status(500).json({error: err.message});
+  }
+});
+
+app.post('/api/episodes/:id/save-voice', async (req, res) => {
+  try {
+    const {filename} = req.body || {};
+    const epDir = path.join(OUTPUT_DIR, req.params.id);
+    const cfg = await loadEnvConfig(ROOT_DIR);
+    const meta = await buildVoiceExportMetadata(epDir, filename, cfg);
+    if (!meta) {
+      return res.status(404).json({error: 'Voiceover file not found.'});
+    }
+    await fs.mkdir(VOICE_LIBRARY_DIR, {recursive: true});
+    const destPath = path.join(VOICE_LIBRARY_DIR, meta.downloadName);
+    await fs.copyFile(meta.filePath, destPath);
+    triggerAutoGdriveSync('data');
+    res.json({
+      saved: true,
+      downloadName: meta.downloadName,
+      savedRelPath: `assets/voice-library/${meta.downloadName}`,
+    });
+  } catch (err) {
+    res.status(500).json({error: err.message});
   }
 });
 

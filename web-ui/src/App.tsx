@@ -191,6 +191,10 @@ export const App: React.FC = () => {
   const [geminiTtsVoice, setGeminiTtsVoice] = useState<string>('Charon');
   const [isHumanizing, setIsHumanizing] = useState<boolean>(false);
   const [isUploadingBgm, setIsUploadingBgm] = useState<boolean>(false);
+  const [voiceMeta, setVoiceMeta] = useState<
+    Record<string, {voiceLabel: string; downloadName: string; isMaster: boolean}>
+  >({});
+  const [savingVoiceFile, setSavingVoiceFile] = useState<string>('');
   const [pendingDeleteScene, setPendingDeleteScene] = useState<{
     index: number;
     sceneId: number;
@@ -359,6 +363,7 @@ export const App: React.FC = () => {
     setScriptTh(hydrateLegacyPrompts(data.th, detectedTheme));
     setScriptEn(hydrateLegacyPrompts(data.en, detectedTheme));
     setEpFiles(data.files || []);
+    setVoiceMeta(data.voiceMeta || {});
     setSelectedThemeId(detectedTheme);
   };
 
@@ -766,6 +771,26 @@ export const App: React.FC = () => {
       }
     } finally {
       setIsUploadingBgm(false);
+    }
+  };
+
+  const handleSaveVoiceToLibrary = async (fileName: string) => {
+    if (!activeEpId) return;
+    setSavingVoiceFile(fileName);
+    try {
+      const res = await fetch(`/api/episodes/${activeEpId}/save-voice`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({filename: fileName}),
+      });
+      const data = await res.json();
+      if (res.ok && data.saved) {
+        setStatusMsg(`เซฟเสียงพากย์เก็บเข้าคลังแล้ว: ${data.savedRelPath}`);
+      } else {
+        setStatusMsg(`เซฟเสียงไม่สำเร็จ: ${data.error || 'error'}`);
+      }
+    } finally {
+      setSavingVoiceFile('');
     }
   };
 
@@ -2392,15 +2417,70 @@ export const App: React.FC = () => {
               )}
             </div>
             {epFiles.some((f) => f.endsWith('.mp3') || f.endsWith('.wav')) && (
-              <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12, marginBottom: 16}}>
+              <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 12, marginBottom: 16}}>
                 {epFiles
                   .filter((f) => f.startsWith('voice_') || f.startsWith('master_audio_'))
-                  .map((f) => (
-                    <div key={f} style={{background: '#0A0D14', border: '1px solid #20293A', borderRadius: 8, padding: 10}}>
-                      <div style={{fontSize: 12, fontWeight: 700, color: '#38BDF8', marginBottom: 6}}>{f} (-14 LUFS on master)</div>
-                      <audio controls style={{width: '100%', height: 34}} src={`/outputs/${activeEpId}/${f}`} />
-                    </div>
-                  ))}
+                  .map((f) => {
+                    const meta = voiceMeta[f];
+                    const isPureVoice = f.startsWith('voice_');
+                    return (
+                      <div key={f} style={{background: '#0A0D14', border: `1px solid ${isPureVoice ? '#38BDF8' : '#20293A'}`, borderRadius: 8, padding: 12, display: 'flex', flexDirection: 'column', gap: 8}}>
+                        <div>
+                          <div style={{fontSize: 12.5, fontWeight: 700, color: isPureVoice ? '#38BDF8' : '#D49E35'}}>
+                            {isPureVoice ? `🎙 เสียงพากย์ล้วน (${f})` : `🎚 เสียงรวม BGM (-14 LUFS • ${f})`}
+                          </div>
+                          {meta?.voiceLabel && (
+                            <div style={{fontSize: 11, color: '#9BA3B4', marginTop: 2}}>
+                              ประเภทเสียง: <strong style={{color: '#E2E8F0'}}>{meta.voiceLabel}</strong>
+                            </div>
+                          )}
+                        </div>
+                        <audio controls style={{width: '100%', height: 34}} src={`/outputs/${activeEpId}/${f}`} />
+                        <div style={{display: 'flex', gap: 6, flexWrap: 'wrap'}}>
+                          <a
+                            href={`/api/episodes/${activeEpId}/voice-download/${encodeURIComponent(f)}`}
+                            download={meta?.downloadName || f}
+                            title={meta?.downloadName ? `จะเซฟเป็น: ${meta.downloadName}` : 'ดาวน์โหลดไฟล์เสียง'}
+                            style={{
+                              background: '#0F2419',
+                              color: '#4ADE80',
+                              border: '1px solid #22C55E',
+                              borderRadius: 5,
+                              padding: '5px 10px',
+                              fontSize: 11.5,
+                              fontWeight: 700,
+                              textDecoration: 'none',
+                            }}
+                          >
+                            ⬇ เซฟลงเครื่อง (ชื่อเรื่อง+เสียง)
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleSaveVoiceToLibrary(f)}
+                            disabled={savingVoiceFile === f}
+                            title="เก็บไฟล์ชื่อ 'ชื่อเรื่อง - ประเภทเสียง' ลงโฟลเดอร์ assets/voice-library/ และซิงก์เข้า Google Drive"
+                            style={{
+                              background: '#172554',
+                              color: '#93C5FD',
+                              border: '1px solid #3B82F6',
+                              borderRadius: 5,
+                              padding: '5px 10px',
+                              fontSize: 11.5,
+                              fontWeight: 700,
+                              cursor: savingVoiceFile === f ? 'wait' : 'pointer',
+                            }}
+                          >
+                            {savingVoiceFile === f ? 'กำลังเซฟ...' : '💾 เก็บเข้าคลังเสียง'}
+                          </button>
+                        </div>
+                        {meta?.downloadName && (
+                          <div style={{fontSize: 10.5, color: '#64748B', wordBreak: 'break-all'}}>
+                            ชื่อไฟล์: {meta.downloadName}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
               </div>
             )}
             {mp4Files.length === 0 && pngFiles.length === 0 ? (
