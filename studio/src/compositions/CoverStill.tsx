@@ -20,6 +20,122 @@ export const CoverStill: React.FC<EpisodeProps> = (props) => {
     topic_badge: 'STORY VIDEO FACTORY',
   };
 
+  // Use real captured video/clip screenshot for all themes when cover.background_image is supplied.
+  const shotBgSrc = resolveImg(cover.background_image);
+  if (shotBgSrc && themeId !== 'mystery_25d' && themeId !== 'realistic_ai_video') {
+    const themeAccentMap: Record<ThemeId, {accent: string; badgeText: string; surface: string}> = {
+      mystery_25d: {accent: BRAND_PALETTE.redString, badgeText: '#FFFFFF', surface: '#0E121A'},
+      realistic_ai_video: {accent: THEME_PALETTES.realistic_ai_video.accentPrimary, badgeText: '#111827', surface: '#0B0F19'},
+      kid_doodle: {accent: THEME_PALETTES.kid_doodle.yellow, badgeText: '#1E293B', surface: '#1E293B'},
+      stick_figure: {accent: THEME_PALETTES.stick_figure.accentPrimary, badgeText: '#FFFFFF', surface: '#18181B'},
+      stick_horror: {accent: THEME_PALETTES.stick_horror.accentPrimary, badgeText: '#FFFFFF', surface: '#07090D'},
+      manga_bw: {accent: THEME_PALETTES.manga_bw.accentCrimson, badgeText: '#FFFFFF', surface: '#111111'},
+      motion_explainer: {accent: THEME_PALETTES.motion_explainer.yellow, badgeText: '#0F172A', surface: '#0B1120'},
+      comic_meme: {accent: THEME_PALETTES.comic_meme.yellow, badgeText: '#111111', surface: '#18181B'},
+      history_map: {accent: THEME_PALETTES.history_map.crimson, badgeText: '#FFF8EB', surface: '#1E1912'},
+    };
+    const styleCfg = themeAccentMap[themeId] || themeAccentMap.motion_explainer;
+    return (
+      <div
+        style={{
+          width,
+          height,
+          position: 'relative',
+          backgroundColor: styleCfg.surface,
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'flex-end',
+          padding: isVertical ? '76px 56px 96px' : '52px 72px',
+          fontFamily: FONTS[props.lang === 'en' ? 'en' : 'th'],
+        }}
+      >
+        <Img
+          src={shotBgSrc}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background:
+              'linear-gradient(180deg, rgba(8,10,16,0.48) 0%, rgba(8,10,16,0.08) 38%, rgba(8,10,16,0.72) 72%, rgba(8,10,16,0.94) 100%)',
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            inset: isVertical ? 20 : 18,
+            border: `3px solid ${styleCfg.accent}`,
+            borderRadius: 16,
+            opacity: 0.72,
+            pointerEvents: 'none',
+          }}
+        />
+        {cover.topic_badge && (
+          <div
+            style={{
+              position: 'relative',
+              zIndex: 2,
+              alignSelf: 'flex-start',
+              backgroundColor: styleCfg.accent,
+              color: styleCfg.badgeText,
+              padding: isVertical ? '10px 24px' : '8px 20px',
+              borderRadius: 999,
+              fontFamily: FONTS.evidence,
+              fontSize: isVertical ? 26 : 22,
+              fontWeight: 800,
+              letterSpacing: '0.08em',
+              marginBottom: 18,
+              boxShadow: '0 8px 24px rgba(0,0,0,0.45)',
+            }}
+          >
+            {cover.topic_badge}
+          </div>
+        )}
+        <div
+          style={{
+            position: 'relative',
+            zIndex: 2,
+            color: '#FFFFFF',
+            fontSize: isVertical ? 68 : 64,
+            fontWeight: 800,
+            lineHeight: 1.18,
+            textShadow: '0 6px 26px rgba(0,0,0,0.92), 0 2px 6px rgba(0,0,0,0.95)',
+            maxWidth: '94%',
+          }}
+        >
+          {cover.title}
+        </div>
+        {cover.subtitle && (
+          <div
+            style={{
+              position: 'relative',
+              zIndex: 2,
+              marginTop: 14,
+              color: '#F1F5F9',
+              fontSize: isVertical ? 32 : 28,
+              fontWeight: 600,
+              lineHeight: 1.32,
+              borderLeft: `6px solid ${styleCfg.accent}`,
+              paddingLeft: 18,
+              textShadow: '0 3px 14px rgba(0,0,0,0.9)',
+              maxWidth: '90%',
+            }}
+          >
+            {cover.subtitle}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   // --- Theme 2: Kid Doodle Cover ---
   if (themeId === 'kid_doodle') {
     const P = THEME_PALETTES.kid_doodle;

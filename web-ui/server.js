@@ -838,18 +838,17 @@ app.post('/api/episodes/:id/run', async (req, res) => {
       for (const lang of languages) {
         const propsPath = path.join(epDir, `props_${lang}.json`);
         const propsBPath = path.join(epDir, `props_${lang}_cover_b.json`);
-        if (ratios.includes('16x9')) {
-          await runStep('npx', ['remotion', 'render', 'StoryVideo-16x9', path.join(epDir, `video_${lang}_16x9.mp4`), `--props=${propsPath}`], STUDIO_DIR, appendLog);
-          await runStep('npx', ['remotion', 'still', 'Cover-16x9', path.join(epDir, `cover_${lang}_16x9.png`), `--props=${propsPath}`], STUDIO_DIR, appendLog);
-          if (existsSync(propsBPath)) {
-            await runStep('npx', ['remotion', 'still', 'Cover-16x9', path.join(epDir, `cover_${lang}_16x9_B.png`), `--props=${propsBPath}`], STUDIO_DIR, appendLog);
-          }
-        }
-        if (ratios.includes('9x16')) {
-          await runStep('npx', ['remotion', 'render', 'StoryVideo-9x16', path.join(epDir, `video_${lang}_9x16.mp4`), `--props=${propsPath}`], STUDIO_DIR, appendLog);
-          await runStep('npx', ['remotion', 'still', 'Cover-9x16', path.join(epDir, `cover_${lang}_9x16.png`), `--props=${propsPath}`], STUDIO_DIR, appendLog);
-          if (existsSync(propsBPath)) {
-            await runStep('npx', ['remotion', 'still', 'Cover-9x16', path.join(epDir, `cover_${lang}_9x16_B.png`), `--props=${propsBPath}`], STUDIO_DIR, appendLog);
+        for (const ratio of ['16x9', '9x16']) {
+          if (!ratios.includes(ratio)) continue;
+          await runStep('npx', ['remotion', 'render', `StoryVideo-${ratio}`, path.join(epDir, `video_${lang}_${ratio}.mp4`), `--props=${propsPath}`], STUDIO_DIR, appendLog);
+          await runStep(pyCmd, ['scripts/04b_capture_cover_shot.py', '--dir', epDir, '--lang', lang, '--ratio', ratio], ROOT_DIR, appendLog);
+          const coverPropsPath = path.join(epDir, `props_${lang}_cover_${ratio}.json`);
+          const activeCoverProps = existsSync(coverPropsPath) ? coverPropsPath : propsPath;
+          await runStep('npx', ['remotion', 'still', `Cover-${ratio}`, path.join(epDir, `cover_${lang}_${ratio}.png`), `--props=${activeCoverProps}`], STUDIO_DIR, appendLog);
+          const coverPropsBPath = path.join(epDir, `props_${lang}_cover_b_${ratio}.json`);
+          const activeCoverBProps = existsSync(coverPropsBPath) ? coverPropsBPath : propsBPath;
+          if (existsSync(activeCoverBProps)) {
+            await runStep('npx', ['remotion', 'still', `Cover-${ratio}`, path.join(epDir, `cover_${lang}_${ratio}_B.png`), `--props=${activeCoverBProps}`], STUDIO_DIR, appendLog);
           }
         }
       }
