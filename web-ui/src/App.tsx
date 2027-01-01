@@ -2377,9 +2377,9 @@ export const App: React.FC = () => {
                           {POSE_KEYS.map((p) => <option key={p} value={p}>Pose: {p}</option>)}
                         </select>
 
-                        {(activeTheme?.style_presets || selectedThemeId === 'stick_horror' || sc.style_preset) && (
+                        {(sc.scene_type || selectedThemeId) === 'stick_horror' && (
                           <select
-                            title="Style Block Preset (ปัจจุบันหลอน / ไทยโบราณ / ความทรงจำอบอุ่น)"
+                            title="Style Block Preset (เฉพาะธีม stick_horror: ปัจจุบันหลอน / ไทยโบราณ / ความทรงจำอบอุ่น)"
                             value={sc.style_preset || ''}
                             onChange={(e) => {
                               const nextPreset = e.target.value || undefined;

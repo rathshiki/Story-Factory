@@ -191,8 +191,7 @@ Return ONLY valid JSON matching this exact structure (no extra commentary):
         "id": 1,
         "narration": "Gripping Thai voiceover for scene 1",
         "visual_prompt": "Detailed English visual prompt suitable for ${themeId}",
-        "negative_prompt": "Optional things to exclude in this shot, e.g. blood, gore, face, turning head",
-        "style_preset": "modern_haunting",
+        "negative_prompt": "Optional things to exclude in this shot, e.g. blood, gore, face, turning head",${themeId === 'stick_horror' ? '\n        "style_preset": "modern_haunting",' : ''}
         "character_pose": "explain",
         "prop_icon": "question",
         "camera_movement": "zoom_slow_in",
@@ -222,8 +221,7 @@ Return ONLY valid JSON matching this exact structure (no extra commentary):
         "id": 1,
         "narration": "Gripping English voiceover for scene 1",
         "visual_prompt": "Detailed English visual prompt suitable for ${themeId}",
-        "negative_prompt": "Optional exclusion tags, e.g. blood, gore, face, turning head",
-        "style_preset": "modern_haunting",
+        "negative_prompt": "Optional exclusion tags, e.g. blood, gore, face, turning head",${themeId === 'stick_horror' ? '\n        "style_preset": "modern_haunting",' : ''}
         "character_pose": "explain",
         "prop_icon": "question",
         "camera_movement": "zoom_slow_in",
@@ -300,12 +298,15 @@ function normalizeEpisodeLang(rawEp, {episodeId, themeId, lang, fallbackTitle}) 
             ]
           : undefined;
 
+    const effSceneTheme = sc.scene_type || rawEp?.theme_id || themeId;
     return {
       id,
       narration: String(sc.narration || '').trim(),
       visual_prompt: String(sc.visual_prompt || '').trim(),
       ...(sc.negative_prompt ? {negative_prompt: String(sc.negative_prompt).trim()} : {}),
-      ...(sc.style_preset ? {style_preset: String(sc.style_preset).trim()} : {}),
+      ...(effSceneTheme === 'stick_horror' && sc.style_preset
+        ? {style_preset: String(sc.style_preset).trim()}
+        : {}),
       ...(sc.scene_type ? {scene_type: sc.scene_type} : {}),
       character_pose: pose,
       prop_icon: prop,
