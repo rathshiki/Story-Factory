@@ -868,13 +868,24 @@ def write_google_flow_handoff(
 
         target_rel = f"clips/scene_{sid:02d}.mp4" if media_type == "video" else f"images/scene_{sid:02d}.png"
         target_name = f"scene_{sid:02d}.mp4" if media_type == "video" else f"scene_{sid:02d}.png"
+        if idx - 1 == 0:
+            all_video_reason = "ฉากเปิด (Hook) ดึงคนดู 3 วินาทีแรก"
+        elif idx - 1 == total_scenes - 1:
+            all_video_reason = "ฉากปิดตอน / ทิ้งท้ายให้คนจำและกดติดตาม"
+        elif total_scenes >= 4 and idx - 1 == total_scenes - 2:
+            all_video_reason = "ฉากไคลแมกซ์ / จุดพีคของเรื่อง"
+        else:
+            all_video_reason = "ฉากเล่าเรื่องต่อเนื่อง (สร้างคลิปวิดีโอเต็มตอน)"
 
-        queue_lines.append(flow_prompt)
+        queue_lines.append(
+            f"[SCENE {sid:02d}] 🎬 VIDEO (เจนวิดีโอ Veo / Omni) | เหตุผล: {all_video_reason} | ตั้งชื่อไฟล์: scene_{sid:02d}.mp4\n{flow_prompt}\n"
+        )
         pack_shots.append(
             {
                 "scene_id": sid,
                 "media_type": media_type,
                 "reason_th": reason_th,
+                "all_video_reason_th": all_video_reason,
                 "target_clip": target_rel,
                 "target_file": target_name,
                 "flow_prompt": flow_prompt if media_type == "video" else img_prompt,
@@ -887,17 +898,22 @@ def write_google_flow_handoff(
             }
         )
 
+    all_video_header = [
+        f"# Google Flow — โหมดวิดีโอทุกฉาก ({ep_id} • {aspect_label})",
+        f"# สรุปแผน: เจนวิดีโอ (Veo / Omni) ครบทั้ง {total_scenes} ฉาก",
+        "",
+    ]
     queue_path = ep_dir / "google_flow_queue.txt"
-    queue_path.write_text("\n".join(queue_lines) + "\n", encoding="utf-8")
+    queue_path.write_text("\n".join(all_video_header + queue_lines), encoding="utf-8")
 
     savings_pct = round((image_count / total_scenes) * 100) if total_scenes else 0
     econ_lines = [
         f"# Google Flow — โหมดประหยัดเครดิต ({ep_id} • {aspect_label})",
-        f"# สรุปแผนที่แนะนำ: เจนวิดีโอ (Veo) {video_count} ช็อต + ภาพนิ่ง (.PNG) {image_count} ภาพ (ประหยัดเครดิตวิดีโอลง ~{savings_pct}%)",
+        f"# สรุปแผนที่แนะนำ: เจนวิดีโอ (Veo / Omni) {video_count} ช็อต + ภาพนิ่ง (.PNG) {image_count} ภาพ (ประหยัดเครดิตวิดีโอลง ~{savings_pct}%)",
         "",
     ]
     for sh in pack_shots:
-        tag = "🎬 VIDEO (เจนวิดีโอ Veo)" if sh["media_type"] == "video" else "🖼 IMAGE (เจนภาพนิ่ง — ระบบซูม 105%->115% ให้อัตโนมัติ)"
+        tag = "🎬 VIDEO (เจนวิดีโอ Veo / Omni)" if sh["media_type"] == "video" else "🖼 IMAGE (เจนภาพนิ่ง — ระบบซูม 105%->115% ให้อัตโนมัติ)"
         econ_lines.append(f"[SCENE {sh['scene_id']:02d}] {tag} | เหตุผล: {sh['reason_th']} | ตั้งชื่อไฟล์: {sh['target_file']}")
         econ_lines.append(sh["flow_prompt"])
         econ_lines.append("")

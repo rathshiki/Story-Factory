@@ -4,8 +4,10 @@ export interface GoogleFlowPackShot {
   scene_id: number;
   media_type: 'video' | 'image';
   reason_th: string;
+  all_video_reason_th: string;
   target_clip: string;
   target_file: string;
+  target_video_file: string;
   flow_prompt: string;
   video_prompt: string;
   image_prompt: string;

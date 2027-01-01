@@ -39,6 +39,27 @@ function classifyEconomyShot(sc, idx, totalScenes, currentVideoCount, maxVideos)
   return {mediaType: 'image', reasonTh: 'ฉากอธิบายช่วงกลาง ใช้ภาพนิ่ง + ซูม 105%->115% ให้อัตโนมัติ'};
 }
 
+function getAllVideoReason(sc, idx, totalScenes) {
+  if (idx === 0) return 'ฉากเปิด (Hook) ดึงคนดู 3 วินาทีแรก';
+  if (idx === totalScenes - 1) return 'ฉากปิดตอน / ทิ้งท้ายให้คนจำและกดติดตาม';
+  if (totalScenes >= 4 && idx === totalScenes - 2) return 'ฉากไคลแมกซ์ / จุดพีคของเรื่อง';
+  if (sc.character_pose === 'run' || sc.character_pose === 'shocked') {
+    return 'ฉากแอ็กชัน/แสดงอารมณ์เคลื่อนไหวสำคัญ';
+  }
+  return 'ฉากเล่าเรื่องต่อเนื่อง (สร้างคลิปวิดีโอเต็มตอน)';
+}
+
+function formatFlowBlockList(headerLines, items) {
+  const blocks = items.map((item) =>
+    [
+      `[SCENE ${String(item.scene_id).padStart(2, '0')}] ${item.tag} | เหตุผล: ${item.reason} | ตั้งชื่อไฟล์: ${item.file}`,
+      item.prompt,
+      '',
+    ].join('\n'),
+  );
+  return [...headerLines, ...blocks].join('\n');
+}
+
 export function buildGoogleFlowPack({
   epId,
   primaryEp,
@@ -100,6 +121,7 @@ export function buildGoogleFlowPack({
       .trim();
 
     const {mediaType, reasonTh} = classifyEconomyShot(sc, i, totalScenes, videoCount, maxVideos);
+    const allVideoReason = getAllVideoReason(sc, i, totalScenes);
     if (mediaType === 'video') videoCount += 1;
     else imageCount += 1;
 
@@ -111,8 +133,10 @@ export function buildGoogleFlowPack({
       scene_id: sid,
       media_type: mediaType,
       reason_th: reasonTh,
+      all_video_reason_th: allVideoReason,
       target_clip: mediaType === 'video' ? `clips/scene_${String(sid).padStart(2, '0')}.mp4` : `images/scene_${String(sid).padStart(2, '0')}.png`,
       target_file: mediaType === 'video' ? `scene_${String(sid).padStart(2, '0')}.mp4` : `scene_${String(sid).padStart(2, '0')}.png`,
+      target_video_file: `scene_${String(sid).padStart(2, '0')}.mp4`,
       flow_prompt: mediaType === 'video' ? videoPrompt : imagePrompt,
       video_prompt: videoPrompt,
       image_prompt: imagePrompt,
@@ -125,21 +149,37 @@ export function buildGoogleFlowPack({
   }
 
   const savingsPct = totalScenes > 0 ? Math.round((imageCount / totalScenes) * 100) : 0;
-  const economyHeader = [
-    `# Google Flow — โหมดประหยัดเครดิต (${epId} • ${aspectLabel})`,
-    `# สรุปแผนที่แนะนำ: เจนวิดีโอ (Veo) ${videoCount} ช็อต + ภาพนิ่ง (.PNG) ${imageCount} ภาพ (ประหยัดเครดิตวิดีโอลง ~${savingsPct}%)`,
-    '',
-  ];
-  const economyBlocks = shots.map((sh) => {
-    const tag = sh.media_type === 'video' ? '🎬 VIDEO (เจนวิดีโอ Veo)' : '🖼 IMAGE (เจนภาพนิ่ง — ระบบซูม 105%->115% ให้อัตโนมัติ)';
-    return [
-      `[SCENE ${String(sh.scene_id).padStart(2, '0')}] ${tag} | เหตุผล: ${sh.reason_th} | ตั้งชื่อไฟล์: ${sh.target_file}`,
-      sh.flow_prompt,
+  const economyText = formatFlowBlockList(
+    [
+      `# Google Flow — โหมดประหยัดเครดิต (${epId} • ${aspectLabel})`,
+      `# สรุปแผนที่แนะนำ: เจนวิดีโอ (Veo / Omni) ${videoCount} ช็อต + ภาพนิ่ง (.PNG) ${imageCount} ภาพ (ประหยัดเครดิตวิดีโอลง ~${savingsPct}%)`,
       '',
-    ].join('\n');
-  });
-  const economyText = [...economyHeader, ...economyBlocks].join('\n');
-  const queueText = flowMode === 'economy' ? economyText : `${queueLines.join('\n')}\n`;
+    ],
+    shots.map((sh) => ({
+      scene_id: sh.scene_id,
+      tag: sh.media_type === 'video' ? '🎬 VIDEO (เจนวิดีโอ Veo / Omni)' : '🖼 IMAGE (เจนภาพนิ่ง — ระบบซูม 105%->115% ให้อัตโนมัติ)',
+      reason: sh.reason_th,
+      file: sh.target_file,
+      prompt: sh.flow_prompt,
+    })),
+  );
+
+  const allVideoText = formatFlowBlockList(
+    [
+      `# Google Flow — โหมดวิดีโอทุกฉาก (${epId} • ${aspectLabel})`,
+      `# สรุปแผน: เจนวิดีโอ (Veo / Omni) ครบทั้ง ${totalScenes} ฉาก`,
+      '',
+    ],
+    shots.map((sh) => ({
+      scene_id: sh.scene_id,
+      tag: '🎬 VIDEO (เจนวิดีโอ Veo / Omni)',
+      reason: sh.all_video_reason_th,
+      file: sh.target_video_file,
+      prompt: sh.video_prompt,
+    })),
+  );
+
+  const queueText = flowMode === 'economy' ? economyText : allVideoText;
 
   return {
     episode_id: epId,
@@ -150,7 +190,7 @@ export function buildGoogleFlowPack({
     character_sheet_prompt: String(primaryEp?.character_sheet_prompt || themeCfg?.character_ref_template || '').trim(),
     queueText,
     economyText,
-    allVideoText: `${queueLines.join('\n')}\n`,
+    allVideoText,
     prompts: queueLines,
     shots,
     videoCount,
